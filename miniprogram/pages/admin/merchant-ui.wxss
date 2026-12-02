@@ -1,0 +1,215 @@
+.merchant-heading {
+    margin: 8rpx 0 24rpx;
+}
+
+.merchant-heading-title {
+    display: block;
+    color: var(--ink, #34232b);
+    font-size: 42rpx;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+}
+
+.merchant-heading-detail {
+    display: block;
+    margin-top: 8rpx;
+    color: var(--muted, #725662);
+    font-size: 27rpx;
+    line-height: 1.55;
+}
+
+.merchant-panel {
+    box-sizing: border-box;
+    padding: 24rpx;
+    border: 1rpx solid var(--line, #efdee4);
+    border-radius: var(--radius-card, 24rpx);
+    background: var(--surface, #fff);
+}
+
+.merchant-state {
+    display: grid;
+    justify-items: start;
+    align-content: center;
+    min-height: 174rpx;
+    gap: 12rpx;
+    padding: 28rpx;
+    color: var(--muted, #725662);
+    font-size: 28rpx;
+    line-height: 1.55;
+}
+
+.merchant-state-title {
+    color: var(--ink, #34232b);
+    font-size: 32rpx;
+    font-weight: 700;
+}
+
+.merchant-state button {
+    margin: 4rpx 0 0;
+}
+
+.merchant-notice {
+    display: block;
+    padding: 16rpx 20rpx;
+    border-radius: var(--radius-control, 16rpx);
+    background: var(--accent-soft, #fbe8ef);
+    color: var(--danger, #a11f47);
+    font-size: 27rpx;
+    line-height: 1.5;
+    overflow-wrap: break-word;
+}
+
+.merchant-notice-success {
+    background: var(--success-bg, #edf7ef);
+    color: var(--success, #2f6648);
+}
+
+.merchant-button {
+    min-height: 44px;
+    padding: 0 20rpx;
+    margin: 0;
+    border-radius: var(--radius-control, 16rpx);
+    font-size: 27rpx;
+    line-height: 1.35;
+}
+
+.merchant-button.compact {
+    min-height: 40px;
+    padding-inline: 16rpx;
+}
+
+.merchant-danger {
+    color: var(--danger, #a11f47);
+}
+
+.merchant-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16rpx;
+    margin: 28rpx 0 12rpx;
+}
+
+.merchant-section-title {
+    color: var(--ink, #34232b);
+    font-size: 32rpx;
+    font-weight: 720;
+    line-height: 1.35;
+}
+
+.merchant-meta {
+    color: var(--muted, #725662);
+    font-size: 26rpx;
+    line-height: 1.4;
+}
+
+.merchant-status {
+    display: inline-block;
+    max-width: 100%;
+    justify-self: start;
+    padding: 4rpx 12rpx;
+    border-radius: 999rpx;
+    background: var(--bg, #fff7f8);
+    color: var(--muted, #725662);
+    font-size: 24rpx;
+    font-weight: 620;
+    line-height: 1.35;
+}
+
+.merchant-status.is-pending {
+    background: var(--warning-bg, #fff3df);
+    color: var(--warning, #805323);
+}
+
+.merchant-status.is-active {
+    background: var(--success-bg, #edf7ef);
+    color: var(--success, #2f6648);
+}
+
+.merchant-dock {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 12;
+    display: flex;
+    gap: 14rpx;
+    padding: 14rpx var(--page-gutter, 28rpx) calc(14rpx + env(safe-area-inset-bottom));
+    border-top: 1rpx solid var(--line, #efdee4);
+    background: var(--surface, #fff);
+}
+
+.merchant-dock .btn-primary {
+    flex: 1;
+}
+
+.merchant-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(52, 35, 43, .46);
+    animation: merchant-fade 180ms var(--ease-out, cubic-bezier(.23, 1, .32, 1)) both;
+}
+
+.merchant-sheet {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 31;
+    display: flex;
+    flex-direction: column;
+    max-height: 88vh;
+    gap: 16rpx;
+    box-sizing: border-box;
+    padding: 20rpx var(--page-gutter, 28rpx) calc(24rpx + env(safe-area-inset-bottom));
+    border-radius: 30rpx 30rpx 0 0;
+    background: var(--surface, #fff);
+    animation: merchant-sheet-in 230ms var(--ease-out, cubic-bezier(.23, 1, .32, 1)) both;
+}
+
+.merchant-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+}
+
+.merchant-sheet-head .merchant-section-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.merchant-close {
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    margin: 0;
+    border-radius: var(--radius-control, 16rpx);
+    background: var(--bg, #fff7f8);
+    color: var(--ink, #34232b);
+    font-size: 36rpx;
+    line-height: 1;
+}
+
+.merchant-sheet-scroll {
+    min-height: 0;
+    max-height: 58vh;
+}
+
+@keyframes merchant-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes merchant-sheet-in {
+    from { opacity: 0; transform: translateY(20rpx); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .merchant-scrim, .merchant-sheet { animation: none; }
+}

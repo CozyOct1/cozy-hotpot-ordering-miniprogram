@@ -1,0 +1,5 @@
+{
+    "navigationBarTitleText": "桌账详情",
+    "enablePullDownRefresh": true,
+    "usingComponents": { "dish-picker": "/components/dish-picker/dish-picker" }
+}

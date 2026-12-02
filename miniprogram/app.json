@@ -1,0 +1,25 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/cart/cart",
+    "pages/orders/orders",
+    "pages/profile/profile",
+    "pages/admin/admin",
+    "pages/admin-bill/admin-bill",
+    "pages/admin-history/admin-history",
+    "pages/admin-dishes/admin-dishes",
+    "pages/admin-tables/admin-tables",
+    "pages/admin-team/admin-team",
+    "pages/admin-settings/admin-settings"
+  ],
+  "window": {
+    "navigationBarTitleText": "小火锅点餐",
+    "navigationBarBackgroundColor": "#fff7f8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#fff7f8",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

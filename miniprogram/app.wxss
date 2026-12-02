@@ -1,0 +1,235 @@
+page {
+    --bg: #fff7f8;
+    --surface: #ffffff;
+    --ink: #34232b;
+    --muted: #725662;
+    --accent: #ad244e;
+    --accent-soft: #fbe8ef;
+    --line: #efdee4;
+    --warning: #805323;
+    --warning-bg: #fff3df;
+    --success: #2f6648;
+    --success-bg: #edf7ef;
+    --danger: #a11f47;
+    --radius-card: 24rpx;
+    --radius-control: 16rpx;
+    --page-gutter: 28rpx;
+    --ease-out: cubic-bezier(.23, 1, .32, 1);
+    min-height: 100%;
+    background: var(--bg, #fff7f8);
+    color: var(--ink, #34232b);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 28rpx;
+    line-height: 1.45;
+}
+
+button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: var(--radius-control, 16rpx);
+    line-height: 1.25;
+    transition: opacity 120ms var(--ease-out, ease-out);
+}
+
+button[size="mini"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.25;
+}
+
+button::after {
+    border: none;
+}
+
+button:not([disabled]):active,
+.press-feedback {
+    opacity: .76;
+}
+
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 3rpx solid var(--accent, #ad244e);
+    outline-offset: 3rpx;
+}
+
+.page {
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: 24rpx var(--page-gutter, 28rpx) calc(40rpx + env(safe-area-inset-bottom));
+}
+
+.card {
+    box-sizing: border-box;
+    padding: 24rpx;
+    border: 1rpx solid var(--line, #efdee4);
+    border-radius: var(--radius-card, 24rpx);
+    background: var(--surface, #fff);
+}
+
+.card + .card {
+    margin-top: 20rpx;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+}
+
+.row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.title {
+    font-size: 32rpx;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.subtitle {
+    font-size: 26rpx;
+    color: var(--muted, #725662);
+}
+
+.muted {
+    color: var(--muted, #725662);
+    font-size: 24rpx;
+}
+
+.price {
+    color: var(--accent, #ad244e);
+    font-size: 32rpx;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.btn-primary {
+    min-height: 88rpx;
+    background: var(--accent, #ad244e);
+    color: #ffffff;
+    font-size: 30rpx;
+    font-weight: 600;
+}
+
+.btn-ghost {
+    min-height: 88rpx;
+    background: var(--accent-soft, #fbe8ef);
+    color: var(--accent, #ad244e);
+    font-size: 28rpx;
+    font-weight: 600;
+}
+
+.btn-plain {
+    min-height: 88rpx;
+    background: #f8f0f3;
+    color: var(--ink, #34232b);
+    font-size: 28rpx;
+}
+
+button.btn-primary[disabled] {
+    background: #e8dbe0;
+    color: #654e58;
+}
+
+button.btn-plain[disabled], button.btn-ghost[disabled] {
+    background: #f4ecef;
+    color: #77646e;
+}
+
+button.btn-small, button.mini-btn {
+    min-width: 0;
+    width: auto;
+}
+
+button.btn-small {
+    min-height: 68rpx;
+    padding: 10rpx 20rpx;
+    font-size: 24rpx;
+}
+
+.tag {
+    display: inline-block;
+    padding: 4rpx 14rpx;
+    border-radius: 999rpx;
+    background: var(--accent-soft, #fbe8ef);
+    color: var(--accent, #ad244e);
+    font-size: 22rpx;
+}
+
+.mode-tip {
+    box-sizing: border-box;
+    margin-bottom: 20rpx;
+    padding: 16rpx 22rpx;
+    border-radius: 20rpx;
+    background: var(--warning-bg, #fff3df);
+    color: var(--warning, #805323);
+    font-size: 24rpx;
+    line-height: 1.5;
+}
+
+.empty {
+    display: flex;
+    padding: 100rpx 0;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.empty-icon {
+    color: #f6be55;
+    font-size: 72rpx;
+}
+
+.empty-text {
+    margin-top: 20rpx;
+    color: var(--muted, #725662);
+    font-size: 28rpx;
+}
+
+.field {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 88rpx;
+    padding: 18rpx 22rpx;
+    border: 2rpx solid var(--line, #efdee4);
+    border-radius: var(--radius-control, 16rpx);
+    background: #fcf8fa;
+    color: var(--ink, #34232b);
+    font-size: 28rpx;
+}
+
+.field-label {
+    display: block;
+    margin-bottom: 12rpx;
+    font-size: 26rpx;
+    color: var(--muted, #725662);
+}
+
+.divider {
+    height: 2rpx;
+    background: var(--line, #efdee4);
+}
+
+.status-pending {
+    color: var(--accent, #ad244e);
+}
+
+.status-accepted {
+    color: #275e8b;
+}
+
+.status-completed {
+    color: var(--success, #2f6648);
+}
+
+.status-cancelled {
+    color: var(--muted, #725662);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+}

@@ -1,0 +1,14 @@
+@import '../admin/merchant-ui.wxss';
+
+.team-page { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }
+.invite-panel { display: grid; gap: 16rpx; }
+.invite-card { display: grid; gap: 8rpx; padding: 16rpx; background: var(--bg, #fff7f8); border-radius: var(--radius-control, 16rpx); }
+.invite-code { font-size: 39rpx; letter-spacing: 4rpx; font-weight: 750; color: var(--accent, #ad244e); overflow-wrap: break-word; }
+.team-actions { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.team-actions button { flex: 1; width: auto; }
+.member-list { padding-block: 4rpx; }
+.member { display: flex; align-items: center; gap: 12rpx; padding: 18rpx 0; }
+.member + .member { border-top: 1rpx solid var(--line, #efdee4); }
+.member-info { display: grid; flex: 1; min-width: 0; gap: 4rpx; }
+.member-name { font-size: 30rpx; font-weight: 700; overflow-wrap: break-word; }
+.member button { flex-shrink: 0; }

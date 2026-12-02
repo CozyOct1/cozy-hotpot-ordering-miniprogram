@@ -1,0 +1,76 @@
+@import './merchant-ui.wxss';
+
+.merchant-page {
+    padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+}
+
+.shift-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10rpx 16rpx;
+    padding: 20rpx 22rpx;
+    border-radius: var(--radius-control, 16rpx);
+    background: var(--surface, #fff);
+    border: 1rpx solid var(--line, #efdee4);
+}
+
+.shift-summary.has-pending {
+    border-color: transparent;
+    background: var(--warning-bg, #fff3df);
+    color: var(--warning, #805323);
+}
+
+.shift-pending {
+    font-size: 30rpx;
+    font-weight: 720;
+    font-variant-numeric: tabular-nums;
+}
+
+.table-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12rpx;
+}
+
+.work-table {
+    box-sizing: border-box;
+    display: grid;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    min-height: 128rpx;
+    align-content: start;
+    justify-content: stretch;
+    justify-items: start;
+    gap: 6rpx;
+    padding: 18rpx;
+    border: 1rpx solid var(--line, #efdee4);
+    border-radius: var(--radius-card, 24rpx);
+    background: var(--surface, #fff);
+    color: var(--ink, #34232b);
+    text-align: left;
+    line-height: 1.35;
+}
+
+.work-table.table-open { border-color: var(--accent, #ad244e); }
+.work-table.table-pending { background: var(--warning-bg, #fff3df); border-color: #d8bc92; }
+.work-table.table-pressed { background: var(--accent-soft, #fbe8ef); }
+.work-table.table-empty { background: #fbf7f9; color: var(--muted, #725662); }
+
+.table-name, .table-info {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: break-word;
+}
+
+.table-name { font-size: 30rpx; font-weight: 700; }
+.table-info { color: var(--muted, #725662); font-size: 26rpx; font-variant-numeric: tabular-nums; }
+.work-table .merchant-status { margin-top: 2rpx; }
+.owner-tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8rpx; margin-top: 14rpx; }
+.owner-tools button { min-width: 0; width: 100%; padding-inline: 6rpx; white-space: nowrap; }
+.merchant-login { display: grid; gap: 18rpx; }
+.merchant-login .merchant-heading { margin: 0 0 4rpx; }
+.merchant-page .merchant-state + .table-grid { margin-top: 14rpx; }

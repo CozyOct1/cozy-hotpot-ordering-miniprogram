@@ -1,0 +1,13 @@
+{
+  "name": "cozy-hotpot-ordering-miniprogram",
+  "version": "1.0.0",
+  "private": true,
+  "description": "微信原生扫码点餐小程序及商家管理",
+  "scripts": {
+    "setup": "node tools/setup.js",
+    "test": "node --test tools/*.test.js tools/ledger-test.js && node tools/merchant-test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

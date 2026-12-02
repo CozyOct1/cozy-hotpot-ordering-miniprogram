@@ -1,0 +1,16 @@
+@import '../admin/merchant-ui.wxss';
+
+.tables-page { padding-bottom: calc(142rpx + env(safe-area-inset-bottom)); }
+.table-list { padding-block: 2rpx; }
+.table-row { padding: 18rpx 0; }
+.table-row + .table-row { border-top: 1rpx solid var(--line, #efdee4); }
+.table-record { display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; }
+.table-record .merchant-status { flex-shrink: 0; }
+.table-info { display: grid; gap: 5rpx; min-width: 0; overflow-wrap: break-word; }
+.table-name { color: var(--ink, #34232b); font-size: 30rpx; font-weight: 700; }
+.table-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8rpx; margin-top: 12rpx; }
+.field-gap { margin-top: 22rpx; }
+.switch-row { min-height: 76rpx; margin-top: 12rpx; }
+.switch-row .field-label { margin: 0; }
+.qr-image-wrap { display: grid; justify-items: center; gap: 10rpx; }
+.qr-image { width: 360rpx; height: 360rpx; max-width: 70vw; max-height: 42vh; border-radius: var(--radius-control, 16rpx); background: var(--bg, #fff7f8); }

@@ -1,0 +1,82 @@
+<view class="cart-page {{open && cartCount ? 'cart-has-footer' : ''}}">
+    <view wx:if="{{loading}}" class="card cart-state" aria-role="status">
+        <text class="title">正在同步购物车</text>
+    </view>
+
+    <view wx:elif="{{connectionError && !billId}}" class="card cart-state">
+        <text class="title">暂时无法同步购物车</text>
+        <text class="muted">{{connectionError}}</text>
+        <button class="btn-primary" bindtap="retry" loading="{{retrying}}" disabled="{{retrying}}">重新连接</button>
+    </view>
+
+    <view wx:elif="{{!billId}}" class="card cart-state">
+        <text class="title">还没有打开桌账</text>
+        <text class="muted">扫描桌上的点餐码即可加入同桌</text>
+        <button class="btn-primary" bindtap="scanAgain">扫码点餐</button>
+    </view>
+
+    <view wx:elif="{{!open}}" class="card cart-state">
+        <text class="title">{{tableName}}{{statusText}}</text>
+        <text class="muted">可以回看本桌已发送的菜品</text>
+        <button class="btn-ghost" bindtap="goOrders">查看桌账</button>
+    </view>
+
+    <block wx:else>
+        <view class="cart-heading">
+            <view>
+                <view class="cart-title">待发菜品</view>
+                <view class="muted">{{tableName}} · {{persons}} 位</view>
+            </view>
+            <button size="mini" class="btn-ghost cart-quiet-button" bindtap="goOrders">查看桌账</button>
+        </view>
+
+        <view wx:if="{{connectionError}}" class="cart-notice">
+            <text>购物车同步暂停，当前显示上次的菜品</text>
+            <button size="mini" class="btn-plain cart-quiet-button" bindtap="retry" loading="{{retrying}}" disabled="{{retrying}}">重试</button>
+        </view>
+        <view wx:if="{{review || (actionError && !connectionError)}}" class="cart-notice" aria-role="alert">{{review || actionError}}</view>
+
+        <view wx:if="{{cart.length}}" class="card cart-list">
+            <view wx:for="{{cart}}" wx:key="key" class="cart-line">
+                <image wx:if="{{item.displayImage}}" class="cart-thumb" mode="aspectFill" src="{{item.displayImage}}" lazy-load aria-hidden="{{true}}" />
+                <view class="cart-line-info">
+                    <text class="cart-line-name">{{item.name}}</text>
+                    <text wx:if="{{item.specLabel}}" class="muted">{{item.specLabel}}</text>
+                    <view class="cart-line-actions">
+                        <view class="cart-line-amount">
+                            <text class="cart-line-price">{{item.subtotalText}}</text>
+                            <text wx:if="{{pendingLines[item.key]}}" class="muted">更新中</text>
+                        </view>
+                        <view class="stepper">
+                            <button class="step-btn" data-key="{{item.key}}" data-delta="-1" bindtap="changeCart" disabled="{{sending || connectionError || queueFull}}" aria-label="{{'减少一份' + item.name}}">−</button>
+                            <text class="step-value">{{item.qty}}</text>
+                            <button class="step-btn" data-key="{{item.key}}" data-delta="1" bindtap="changeCart" disabled="{{sending || connectionError || queueFull}}" aria-label="{{'增加一份' + item.name}}">+</button>
+                        </view>
+                        <button wx:if="{{item.qty > 1}}" size="mini" class="delete-link" data-key="{{item.key}}" data-remove="{{true}}" bindtap="changeCart" disabled="{{sending || connectionError || queueFull}}" aria-label="{{'移除全部' + item.name}}">移除</button>
+                    </view>
+                </view>
+            </view>
+        </view>
+
+        <view wx:else class="card cart-state {{sent ? 'cart-success' : ''}}">
+            <text class="title">{{sent ? '菜品已发送' : '购物车还是空的'}}</text>
+            <text class="muted">{{sent ? '接单进度可在桌账中查看' : '你和同桌朋友添加的菜品都会显示在这里'}}</text>
+            <button class="btn-primary" bindtap="goMenu">继续点菜</button>
+        </view>
+
+        <view wx:if="{{events.length}}" class="card cart-events">
+            <text class="title">同桌动态</text>
+            <view wx:for="{{events}}" wx:key="_id" class="cart-event">
+                <text>{{item.text}}</text><text class="muted">{{item.timeText}}</text>
+            </view>
+        </view>
+    </block>
+
+    <view wx:if="{{open && cartCount}}" class="cart-footer">
+        <view class="cart-amount">
+            <text class="muted">待发 {{cartCount}} 份</text>
+            <text class="price">{{cartTotalText}}</text>
+        </view>
+        <button class="btn-primary cart-send" bindtap="send" disabled="{{sending || updating || connectionError}}" loading="{{sending}}">{{sending ? '正在发送' : updating ? '正在更新' : review ? '确认并发送' : '发送给店员'}}</button>
+    </view>
+</view>

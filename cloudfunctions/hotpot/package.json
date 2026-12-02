@@ -1,0 +1,9 @@
+{
+  "name": "hotpot",
+  "version": "1.0.0",
+  "description": "小火锅点餐云端业务入口",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "4.0.2"
+  }
+}

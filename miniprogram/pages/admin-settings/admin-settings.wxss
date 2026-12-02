@@ -1,0 +1,6 @@
+@import '../admin/merchant-ui.wxss';
+
+.settings-page { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }
+.fee-form { display: grid; gap: 16rpx; }
+.fee-form + .fee-form { margin-top: 16rpx; }
+.fee-form input { box-sizing: border-box; width: 100%; font-variant-numeric: tabular-nums; }

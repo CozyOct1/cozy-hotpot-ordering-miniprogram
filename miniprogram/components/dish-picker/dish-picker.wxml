@@ -1,0 +1,41 @@
+<view wx:if="{{!dish}}">
+    <view class="picker-search">
+        <input class="picker-input" value="{{searchValue}}" placeholder="搜索菜名" aria-label="搜索菜名" maxlength="40" bindinput="search" />
+        <button wx:if="{{searchValue}}" class="picker-clear" size="mini" bindtap="clearSearch" aria-label="清除搜索">×</button>
+    </view>
+    <scroll-view scroll-y class="picker-list" scroll-into-view="picker-start-{{scrollAnchor}}">
+        <view id="picker-start-{{scrollAnchor}}"></view>
+        <button wx:for="{{visibleDishes}}" wx:key="_id" data-id="{{item._id}}" bindtap="selectDish" class="picker-row picker-choice">
+            <text>{{item.name}}</text><text class="picker-price">{{item.priceText}}</text>
+        </button>
+        <text wx:if="{{!visibleDishes.length}}" class="picker-empty">{{query ? '没有匹配的菜品' : '暂无可选菜品'}}</text>
+    </scroll-view>
+</view>
+<view wx:else class="picker-selection">
+    <view class="picker-row">
+        <text class="picker-title">{{dish.name}}</text>
+        <button size="mini" bindtap="clear" disabled="{{busy}}" class="picker-reselect">重选</button>
+    </view>
+    <scroll-view scroll-y class="picker-specs" wx:if="{{groups.length}}">
+        <view wx:for="{{groups}}" wx:for-item="group" wx:for-index="gi" wx:key="name" class="picker-group">
+            <view class="picker-group-title"><text>{{group.name}}</text><text class="picker-range">{{group.range}}</text></view>
+            <view class="picker-options">
+                <button wx:for="{{group.options}}" size="mini" wx:for-item="option" wx:for-index="oi" wx:key="label"
+                        class="picker-option {{option.selected ? 'picker-selected' : ''}}" aria-pressed="{{option.selected}}" disabled="{{busy}}"
+                        data-group="{{gi}}" data-option="{{oi}}" bindtap="selectOption">
+                    {{option.label}}<text wx:if="{{option.deltaText}}">{{option.deltaText}}</text>
+                </button>
+            </view>
+        </view>
+    </scroll-view>
+    <view wx:if="{{!single}}" class="picker-row">
+        <text>数量</text>
+        <view class="picker-step">
+            <button size="mini" data-delta="-1" disabled="{{busy || quantity <= 1}}" bindtap="adjust" aria-label="减少份数">−</button>
+            <text>{{quantity}}</text>
+            <button size="mini" data-delta="1" disabled="{{busy || quantity >= 99}}" bindtap="adjust" aria-label="增加份数">+</button>
+        </view>
+    </view>
+    <text wx:if="{{optionError}}" class="picker-error">{{optionError}}</text>
+    <button class="picker-confirm" loading="{{busy}}" disabled="{{busy || !canConfirm}}" bindtap="confirm">{{buttonText}} · {{totalText}}</button>
+</view>

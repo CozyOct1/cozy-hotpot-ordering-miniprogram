@@ -1,0 +1,35 @@
+<view class="page team-page">
+    <view class="merchant-heading"><text class="merchant-heading-title">门店员工</text></view>
+    <view wx:if="{{loading}}" class="merchant-panel merchant-state" aria-role="status">正在加载员工…</view>
+    <view wx:elif="{{errorText}}" class="merchant-panel merchant-state" aria-role="alert">
+        <text class="merchant-state-title">员工列表加载失败</text><text>{{errorText}}</text>
+        <button size="mini" class="btn-ghost merchant-button compact" bindtap="loadTeam">重新加载</button>
+    </view>
+    <block wx:else>
+        <view class="merchant-panel invite-panel">
+            <text class="merchant-section-title">邀请店员</text>
+            <text wx:if="{{!code}}" class="merchant-meta">店员在自己的微信上输入邀请码加入门店。</text>
+            <view wx:if="{{code}}" class="invite-card">
+                <text class="invite-code" user-select="{{true}}">{{code}}</text>
+                <text class="merchant-meta">一次有效 · {{expiresText}} 到期</text>
+            </view>
+            <text wx:if="{{inviteError}}" class="merchant-notice" aria-role="alert">{{inviteError}}</text>
+            <view class="team-actions">
+                <button wx:if="{{code}}" class="btn-primary merchant-button" bindtap="copyInvite">复制邀请码</button>
+                <button class="merchant-button {{code ? 'btn-ghost' : 'btn-primary'}}" disabled="{{generating}}" loading="{{generating}}" bindtap="createInvite">{{code ? '生成新码' : '生成邀请码'}}</button>
+            </view>
+        </view>
+        <view class="merchant-section"><text class="merchant-section-title">成员</text><text class="merchant-meta">{{members.length}} 人</text></view>
+        <view wx:if="{{members.length}}" class="merchant-panel member-list">
+            <view wx:for="{{members}}" wx:key="memberId" class="member">
+                <view class="member-info">
+                    <text class="member-name">{{item.name}}</text>
+                    <text class="merchant-meta">{{item.role === 'owner' ? '店主 · 管理门店及处理订单' : '店员 · 处理订单'}}</text>
+                </view>
+                <button size="mini" wx:if="{{item.role === 'staff'}}" class="btn-plain merchant-button compact merchant-danger" disabled="{{!!revokingId}}"
+                    loading="{{revokingId === item.memberId}}" data-id="{{item.memberId}}" data-name="{{item.name}}" bindtap="revoke">撤销权限</button>
+            </view>
+        </view>
+        <view wx:else class="merchant-panel merchant-state">还没有门店成员。</view>
+    </block>
+</view>

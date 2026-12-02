@@ -1,0 +1,68 @@
+<view class="page tables-page">
+    <view class="merchant-heading"><text class="merchant-heading-title">桌台管理</text></view>
+    <view wx:if="{{viewState === 'loading'}}" class="merchant-panel merchant-state" aria-role="status">正在加载桌台…</view>
+    <view wx:elif="{{viewState === 'error'}}" class="merchant-panel merchant-state" aria-role="alert">
+        <text class="merchant-state-title">桌台加载失败</text>
+        <text>{{errorText}}</text>
+        <button size="mini" class="btn-ghost merchant-button compact" bindtap="loadData">重新加载</button>
+    </view>
+    <block wx:else>
+        <view wx:if="{{!tables.length}}" class="merchant-panel merchant-state"><text class="merchant-state-title">还没有餐桌</text><text>新增餐桌后即可生成桌码。</text></view>
+        <view wx:else class="merchant-panel table-list">
+            <view wx:for="{{tables}}" wx:key="_id" class="table-row">
+                <view class="table-record">
+                    <view class="table-info">
+                        <text class="table-name">{{item.name}}</text>
+                        <text class="merchant-meta">{{item.displayCode}} · {{item.seats}} 人桌{{item.isTest ? ' · 测试桌' : ''}}</text>
+                    </view>
+                    <text class="merchant-status {{item.enabled ? 'is-active' : ''}}">{{item.enabled ? '已启用' : '已停用'}}</text>
+                </view>
+                <view class="table-actions">
+                    <button size="mini" class="btn-ghost merchant-button compact" data-id="{{item._id}}" disabled="{{!!actionId}}" bindtap="openQrcode">桌码</button>
+                    <button size="mini" class="btn-plain merchant-button compact" data-id="{{item._id}}" disabled="{{!!actionId}}" bindtap="openEdit">编辑</button>
+                    <button size="mini" wx:if="{{item.enabled}}" class="btn-plain merchant-button compact merchant-danger" data-id="{{item._id}}" disabled="{{!!actionId}}" bindtap="disableTable">停用</button>
+                </view>
+            </view>
+        </view>
+        <view class="merchant-dock"><button class="btn-primary merchant-button" disabled="{{!!actionId}}" bindtap="openCreate">新增餐桌</button></view>
+    </block>
+
+    <view wx:if="{{showEditor}}" class="merchant-scrim" bindtap="closeEditor" catchtouchmove="stopScroll"></view>
+    <view wx:if="{{showEditor}}" class="merchant-sheet">
+        <view class="merchant-sheet-head">
+            <text class="merchant-section-title">{{editingId ? '编辑' : '新增'}}餐桌</text>
+            <button size="mini" class="merchant-close" aria-label="关闭" disabled="{{saving}}" bindtap="closeEditor">×</button>
+        </view>
+        <scroll-view scroll-y class="merchant-sheet-scroll table-form">
+        <text class="field-label">显示桌号</text>
+        <input class="field" maxlength="20" placeholder="例如 A01" value="{{form.displayCode}}" data-field="displayCode" bindinput="onField" />
+        <text class="field-label field-gap">显示名称</text>
+        <input class="field" maxlength="40" placeholder="例如 靠窗" value="{{form.name}}" data-field="name" bindinput="onField" />
+        <text class="field-label field-gap">座位数</text>
+        <input class="field" type="number" value="{{form.seats}}" data-field="seats" bindinput="onField" />
+        <text class="field-label field-gap">顺序（数字越小越靠前）</text>
+        <input class="field" type="number" value="{{form.sort}}" data-field="sort" bindinput="onField" />
+        <view class="row-between switch-row">
+            <text class="field-label">启用餐桌</text>
+            <switch checked="{{form.enabled}}" color="#ad244e" data-field="enabled" bindchange="onField" />
+        </view>
+        </scroll-view>
+        <text wx:if="{{formError}}" class="merchant-notice" aria-role="alert">{{formError}}</text>
+        <button class="btn-primary merchant-button" disabled="{{saving}}" loading="{{saving}}" bindtap="saveTable">{{saving ? '保存中…' : '保存'}}</button>
+    </view>
+
+    <view wx:if="{{showQr}}" class="merchant-scrim" bindtap="closeQr" catchtouchmove="stopScroll"></view>
+    <view wx:if="{{showQr}}" class="merchant-sheet qr-sheet">
+        <view class="merchant-sheet-head">
+            <text class="merchant-section-title">{{qrTitle}} 桌码</text>
+            <button size="mini" class="merchant-close" aria-label="关闭" bindtap="closeQr">×</button>
+        </view>
+        <view wx:if="{{qrImage}}" class="qr-image-wrap">
+            <image class="qr-image" src="{{qrImage}}" mode="aspectFit" show-menu-by-longpress="{{true}}" binderror="qrImageFailed" aria-label="{{qrTitle}} 桌码" />
+            <text class="muted">长按图片可保存桌码。</text>
+        </view>
+        <text wx:if="{{qrError}}" class="merchant-notice" aria-role="alert">{{qrError}}</text>
+        <button class="btn-primary merchant-button" disabled="{{qrLoading}}" loading="{{qrLoading}}" bindtap="generateQrcode">{{qrImage ? '重新生成' : '生成小程序码'}}</button>
+        <button class="btn-ghost merchant-button" bindtap="copyQrParam">复制桌码参数</button>
+    </view>
+</view>

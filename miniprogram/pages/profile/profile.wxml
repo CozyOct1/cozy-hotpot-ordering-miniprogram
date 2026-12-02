@@ -1,0 +1,19 @@
+<view class="page profile-page">
+    <text class="profile-title">{{shopName}}</text>
+    <view class="card profile-table">
+        <view class="profile-context">
+            <text class="muted">当前桌台</text>
+            <text class="profile-table-name">{{tableCode || '未扫码'}}</text>
+        </view>
+        <button size="mini" class="btn-primary btn-small" bindtap="goMenu">{{tableCode ? '返回点餐' : '扫码点餐'}}</button>
+    </view>
+
+    <view class="card profile-links">
+        <button wx:if="{{tableCode}}" size="mini" class="profile-link" bindtap="goOrders">
+            <text>本桌账单</text><text class="profile-arrow" aria-hidden="true">›</text>
+        </button>
+        <button size="mini" class="profile-link" bindtap="openAdmin">
+            <text>商家工作台</text><text class="profile-arrow" aria-hidden="true">›</text>
+        </button>
+    </view>
+</view>

@@ -1,0 +1,47 @@
+<view class="page history-page">
+    <view class="merchant-heading"><text class="merchant-heading-title">历史账单</text></view>
+    <view class="merchant-panel history-filter">
+        <text class="merchant-section-title">筛选账单</text>
+        <view class="filters">
+            <picker mode="date" value="{{dateFrom}}" data-field="dateFrom" bindchange="onDate" disabled="{{busy || exporting}}">
+                <view class="filter-field"><text class="field-label">从</text><text>{{dateFrom || '不限日期'}}</text></view>
+            </picker>
+            <picker mode="date" value="{{dateTo}}" data-field="dateTo" bindchange="onDate" disabled="{{busy || exporting}}">
+                <view class="filter-field"><text class="field-label">至</text><text>{{dateTo || '不限日期'}}</text></view>
+            </picker>
+            <picker range="{{tables}}" range-key="label" value="{{tableIndex}}" bindchange="onTable" disabled="{{busy || exporting}}">
+                <view class="filter-field"><text class="field-label">桌台</text><text>{{tables[tableIndex].label}}</text></view>
+            </picker>
+            <picker range="{{statuses}}" range-key="label" value="{{statusIndex}}" bindchange="onStatus" disabled="{{busy || exporting}}">
+                <view class="filter-field"><text class="field-label">状态</text><text>{{statuses[statusIndex].label}}</text></view>
+            </picker>
+        </view>
+        <view class="filter-actions">
+            <button size="mini" class="btn-primary merchant-button compact" disabled="{{busy || exporting}}" loading="{{busy}}" bindtap="query">查询</button>
+            <button size="mini" class="btn-plain merchant-button compact" disabled="{{busy || exporting}}" bindtap="clearFilters">清除</button>
+            <button size="mini" class="btn-ghost merchant-button compact" loading="{{exporting}}" disabled="{{busy || exporting}}" bindtap="exportBills">导出备份</button>
+        </view>
+        <button size="mini" wx:if="{{filePath}}" class="btn-ghost merchant-button compact share-file" bindtap="shareExport">分享已生成的备份</button>
+        <text wx:if="{{error}}" class="merchant-notice" aria-role="alert">{{error}}</text>
+    </view>
+    <view class="merchant-section">
+        <text class="merchant-section-title">查询结果</text>
+        <text wx:if="{{rows.length && filtersDirty}}" class="merchant-meta">当前显示上次结果</text>
+    </view>
+    <view wx:if="{{rows.length}}" class="merchant-panel history-list">
+        <button wx:for="{{rows}}" wx:key="_id" size="mini" class="history-row" data-id="{{item._id}}" data-status="{{item.status}}" bindtap="goBill" hover-class="history-pressed" hover-start-time="0" hover-stay-time="100">
+            <view class="history-info">
+                <text class="history-name">{{item.tableLabel}}</text>
+                <text class="merchant-meta">{{item.timeText}} · {{item.persons}} 位</text>
+                <text class="merchant-status {{item.status === 'settled' ? 'is-active' : ''}}">{{item.statusText}}</text>
+            </view>
+            <view class="history-amount">
+                <text>应收 {{item.totalText}}</text>
+                <text wx:if="{{item.receivedText}}">实收 {{item.receivedText}}</text>
+            </view>
+        </button>
+    </view>
+    <view wx:elif="{{busy}}" class="merchant-panel merchant-state" aria-role="status">正在查询账单…</view>
+    <view wx:elif="{{hasQueried && !error}}" class="merchant-panel merchant-state"><text class="merchant-state-title">当前范围没有账单</text><text>可调整日期、桌台或账单状态后再查。</text></view>
+    <button wx:if="{{cursor && !filtersDirty}}" class="btn-ghost merchant-button load-more" disabled="{{busy || exporting}}" loading="{{busy}}" bindtap="loadMore">加载更多</button>
+</view>

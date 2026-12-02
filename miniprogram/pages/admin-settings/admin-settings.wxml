@@ -1,0 +1,32 @@
+<view class="page settings-page">
+    <view class="merchant-heading"><text class="merchant-heading-title">费用设置</text></view>
+    <view wx:if="{{loading}}" class="merchant-panel merchant-state" aria-role="status">正在读取门店收费…</view>
+    <view wx:elif="{{errorText}}" class="merchant-panel merchant-state" aria-role="alert">
+        <text class="merchant-state-title">费用加载失败</text><text>{{errorText}}</text>
+        <button size="mini" class="btn-ghost merchant-button compact" bindtap="loadFees">重新加载</button>
+    </view>
+    <block wx:else>
+        <view class="merchant-panel fee-form">
+            <text class="merchant-section-title">开桌费用</text>
+            <text class="merchant-meta">按就餐人数计算，调整后从下一次开桌起生效。</text>
+            <view>
+                <text class="field-label">自助小料（元／人）</text>
+                <input class="field" type="digit" value="{{condiments}}" data-field="condiments" bindinput="onField" disabled="{{saving || initializing}}" />
+            </view>
+            <view>
+                <text class="field-label">一次性餐具（元／人）</text>
+                <input class="field" type="digit" value="{{tableware}}" data-field="tableware" bindinput="onField" disabled="{{saving || initializing}}" />
+            </view>
+            <text wx:if="{{formError}}" class="merchant-notice" aria-role="alert">{{formError}}</text>
+            <text wx:if="{{notice}}" class="merchant-notice merchant-notice-success" aria-role="status">{{notice}}</text>
+            <button class="btn-primary merchant-button" loading="{{saving}}" disabled="{{saving || initializing || (condiments === originalCondiments && tableware === originalTableware)}}" bindtap="saveFees">保存收费</button>
+        </view>
+        <view class="merchant-panel fee-form">
+            <text class="merchant-section-title">初始菜单与桌台</text>
+            <text class="merchant-meta">补齐默认桌台。有云端初始菜单时，也会补齐菜品和分类。</text>
+            <text wx:if="{{initError}}" class="merchant-notice" aria-role="alert">{{initError}}</text>
+            <text wx:if="{{initNotice}}" class="merchant-notice merchant-notice-success" aria-role="status">{{initNotice}}</text>
+            <button class="btn-ghost merchant-button" loading="{{initializing}}" disabled="{{initializing || saving}}" bindtap="initialize">补齐初始数据</button>
+        </view>
+    </block>
+</view>

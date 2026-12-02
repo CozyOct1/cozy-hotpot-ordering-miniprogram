@@ -1,0 +1,19 @@
+@import '../admin/merchant-ui.wxss';
+
+.history-page { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }
+.history-filter { display: grid; gap: 14rpx; }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10rpx; }
+.filter-field { min-height: 44px; padding: 12rpx 16rpx; border-radius: var(--radius-control, 16rpx); background: var(--bg, #fff7f8); color: var(--ink, #34232b); font-size: 27rpx; overflow-wrap: break-word; }
+.filter-field .field-label { margin-bottom: 2rpx; }
+.filter-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx; }
+.filter-actions .btn-primary { min-width: 100rpx; }
+.share-file { justify-self: start; }
+.history-list { padding-block: 2rpx; }
+button.history-row { display: flex; box-sizing: border-box; width: 100%; max-width: none; justify-content: space-between; text-align: left; align-items: flex-start; gap: 10rpx 14rpx; margin: 0; padding: 16rpx 2rpx; border-radius: 0; background: transparent; color: var(--ink, #34232b); line-height: 1.4; }
+.history-row + .history-row { border-top: 1rpx solid var(--line, #efdee4); }
+.history-row.history-pressed { background: var(--bg, #fff7f8); }
+.history-info { display: grid; gap: 5rpx; min-width: 0; }
+.history-name { font-size: 30rpx; font-weight: 700; overflow-wrap: break-word; }
+.history-amount { flex-shrink: 0; text-align: right; color: var(--accent, #ad244e); white-space: nowrap; font-size: 26rpx; font-variant-numeric: tabular-nums; }
+.history-amount text { display: block; }
+.load-more { margin-top: 14rpx; }

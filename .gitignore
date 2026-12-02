@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+/.local/
+/project.config.json
+/project.private.config.json
+/miniprogram/utils/config.local.js
+/cloudfunctions/hotpot/initial-catalog.local.json
+.env
+.env.*

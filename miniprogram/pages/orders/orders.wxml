@@ -1,0 +1,68 @@
+<view class="orders-page">
+    <view wx:if="{{connectionError && billId}}" class="orders-notice">
+        <text>{{connectionError}}</text>
+        <button size="mini" class="btn-ghost btn-small" bindtap="retry">重试</button>
+    </view>
+    <view wx:if="{{loading}}" class="card orders-empty">
+        <text class="title">正在打开桌账</text>
+    </view>
+    <view wx:elif="{{connectionError && !billId}}" class="card orders-empty">
+        <text class="title">暂时无法打开桌账</text>
+        <text class="subtitle">{{connectionError}}</text>
+        <button size="mini" class="btn-primary btn-small" bindtap="retry">重试</button>
+    </view>
+    <view wx:elif="{{!billId}}" class="card orders-empty">
+        <text class="title">暂无桌账</text>
+        <button size="mini" class="btn-primary btn-small" bindtap="scanAgain">扫描桌码</button>
+    </view>
+    <block wx:else>
+        <view class="card bill-overview">
+            <view class="bill-overview-main">
+                <view class="bill-overview-table">
+                    <text class="bill-status bill-status-{{status}}">{{statusText}}</text>
+                    <view class="bill-table">{{tableName}}</view>
+                    <text class="bill-persons">{{persons}} 位用餐</text>
+                </view>
+                <view class="bill-summary">
+                    <text class="bill-total-label">整桌应收</text>
+                    <text class="bill-total">{{totalText}}</text>
+                    <text wx:if="{{receivedText}}" class="bill-received">实收 {{receivedText}}</text>
+                </view>
+            </view>
+            <button size="mini" wx:if="{{open}}" class="btn-ghost bill-return" bindtap="goMenu">继续点菜</button>
+        </view>
+        <view class="card order-card">
+            <text class="title">开桌明细</text>
+            <view wx:for="{{pots}}" wx:key="key" class="bill-line">
+                <view class="bill-line-copy">
+                    <text>{{item.name}} × {{item.qty}}</text>
+                    <text wx:if="{{item.specLabel}}" class="muted">{{item.specLabel}}</text>
+                </view>
+                <text>{{item.subtotalText}}</text>
+            </view>
+            <view wx:for="{{fees}}" wx:key="key" class="bill-line">
+                <view class="bill-line-copy">
+                    <text>{{item.name}}</text><text class="muted">{{item.priceText}} × {{item.qty}} 位</text>
+                </view>
+                <text>{{item.subtotalText}}</text>
+            </view>
+        </view>
+        <view class="batches-title">发菜记录</view>
+        <view wx:if="{{!batches.length}}" class="card orders-empty"><text class="subtitle">暂无发菜记录</text></view>
+        <view wx:for="{{batches}}" wx:key="_id" wx:for-item="batch" class="card order-card">
+            <view class="batch-heading">
+                <view class="batch-overview"><text class="batch-name">{{batch.name}}</text><text class="muted">{{batch.timeText}}</text></view>
+                <text class="batch-status batch-status-{{batch.status}}">{{batch.statusText}}</text>
+            </view>
+            <block wx:if="{{batch.kind !== 'opening'}}">
+                <view wx:for="{{batch.items}}" wx:key="key" wx:for-item="line" class="bill-line {{line.qty ? '' : 'cancelled-line'}}">
+                    <view class="bill-line-copy">
+                        <text>{{line.name}}{{line.qty ? ' × ' + line.qty : ' · 已撤'}}</text>
+                        <text wx:if="{{line.specLabel}}" class="muted">{{line.specLabel}}</text>
+                    </view>
+                    <text>{{line.subtotalText}}</text>
+                </view>
+            </block>
+        </view>
+    </block>
+</view>
