@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { createMemoryApp } = require('./hotpot-memory-app');
 const seed = require('../miniprogram/utils/seed');
+const { billView } = require('../miniprogram/utils/customer-bill');
 
 const PIN = 'test-only-not-a-shop-secret';
 const owner = 'openid-owner';
@@ -165,6 +166,39 @@ async function exerciseOrderingWorkflow(testContext, useHttps) {
         for (const batch of bill.batches.filter((row) => row.status === 'pending')) {
             bill = await mutate(owner, 'accept', bill, { batchId: batch._id });
         }
+        const custom = { billId: bill._id, revision: bill.revision, requestId: requestId(), name: '  自取饮料  ', amount: 650 };
+        const previousTotal = bill.total;
+        const previousCartRevision = bill.cartRevision;
+        await reject(dinerA, 'bill.addCustom', custom, /商家/);
+        await reject(staff, 'bill.addCustom', { ...custom, name: ' ' }, /名称/);
+        await reject(staff, 'bill.addCustom', { ...custom, amount: 6.5 }, /金额/);
+        await reject(staff, 'bill.addCustom', { ...custom, amount: 0 }, /金额/);
+        await reject(staff, 'bill.addCustom', { ...custom, requestId: undefined }, /操作编号/);
+        await reject(staff, 'bill.addCustom', { ...custom, revision: undefined }, /桌账|版本/);
+        const added = await Promise.all([pass(staff, 'bill.addCustom', custom), pass(staff, 'bill.addCustom', custom)]);
+        for (const result of added) {
+            const entries = result.bill.batches.filter((batch) => batch.purpose === 'custom');
+            assert.equal(entries.length, 1);
+            assert.equal(entries[0].kind, 'staff');
+            assert.equal(entries[0].status, 'accepted');
+            assert.deepEqual(entries[0].items.map(({ name, qty, price, subtotal }) => ({ name, qty, price, subtotal })), [
+                { name: '自取饮料', qty: 1, price: 650, subtotal: 650 },
+            ]);
+        }
+        bill = added[0].bill;
+        assert.equal(bill.total, previousTotal + 650);
+        assert.equal(bill.pendingCount, 0);
+        assert.equal(bill.cartRevision, previousCartRevision);
+        assert.ok(!(await pass(dinerA, 'merchant.publicDishes')).some((item) => item.name === '自取饮料'));
+        const customerBill = await pass(dinerA, 'bill.view', { tableCode: code, billId: bill._id });
+        const customerBatch = billView(customerBill.table, customerBill.bill, code).batches.find((batch) => batch.purpose === 'custom');
+        assert.equal(customerBatch.name, '商家添加');
+        assert.equal(customerBatch.items[0].subtotalText, '¥6.50');
+        assert.equal(customerBill.bill.total, bill.total);
+        const staleCustom = await call(staff, 'bill.addCustom', { ...custom, requestId: requestId() });
+        assert.equal(staleCustom.code, 'CUSTOM_ITEM_REJECTED');
+        assert.match(staleCustom.message, /桌账已更新/);
+
         bill = await cart(dinerB, bill, FOOD, 1);
         await reject(staff, 'bill.settle', { billId: bill._id, received: bill.total, revision: bill.revision }, /购物车/);
         await reject(staff, 'bill.settle', { billId: bill._id, received: bill.total - 10, discardCart: true, revision: bill.revision }, /原因/);
@@ -173,6 +207,8 @@ async function exerciseOrderingWorkflow(testContext, useHttps) {
         assert.equal(bill.status, 'settled');
         assert.equal(bill.received, bill.total - 10);
         assert.equal((await pass(staff, 'bill.settle', closedPayload)).bill._id, bill._id);
+        assert.deepEqual((await pass(staff, 'bill.addCustom', custom)).bill, { _id: bill._id, status: 'settled' });
+        await reject(staff, 'bill.addCustom', { ...custom, requestId: requestId(), revision: bill.revision }, /结束/);
         await reject(staff, 'bill.detail', { billId: bill._id }, /店主/);
         await reject(owner, 'bill.persons', { billId: bill._id, persons: 5 }, /结束/);
         await reject(dinerA, 'bill.cart', { tableCode: code, billId: bill._id, item: FOOD, delta: 1, requestId: requestId() }, /结束|扫描/);

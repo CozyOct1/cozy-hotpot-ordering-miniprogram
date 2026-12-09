@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "当前桌账",
+  "navigationBarTitleText": "订单",
   "enablePullDownRefresh": true,
   "usingComponents": {}
 }

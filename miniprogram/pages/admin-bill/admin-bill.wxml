@@ -1,50 +1,86 @@
-<view class="page bill-page">
-    <view wx:if="{{error}}" class="merchant-panel merchant-state bill-feedback" aria-role="alert">
+<view class="page bill-page {{bill.status === 'open' && !settlementPending ? 'bill-page-docked' : ''}}">
+    <view wx:if="{{settlementPending}}" class="merchant-panel merchant-state bill-recovery" aria-role="status">
+        <text class="merchant-state-title">结算结果待确认</text>
+        <text>本次线下实收 {{pendingReceivedText}}。请确认原提交的结果，避免再次向顾客收款。</text>
+        <button class="btn-primary merchant-button ui-icon-label" disabled="{{saving}}" loading="{{saving}}" bindtap="confirmSettlementResult"><ui-icon wx:if="{{!saving}}" name="receipt" tone="light" /><text>确认结算结果</text></button>
+    </view>
+    <view wx:elif="{{error}}" class="merchant-panel merchant-state bill-feedback" aria-role="alert">
         <text class="merchant-state-title">{{bill ? '桌账暂未更新' : '无法打开桌账'}}</text>
         <text>{{error}}</text>
-        <button size="mini" class="btn-ghost merchant-button compact" bindtap="refresh">刷新桌账</button>
+        <button size="mini" class="btn-ghost merchant-button compact ui-icon-label" bindtap="retryBill"><ui-icon name="refresh" tone="accent" /><text>刷新桌账</text></button>
     </view>
-    <view wx:if="{{!bill && !error}}" class="merchant-panel merchant-state" aria-role="status">正在读取桌账…</view>
-    <block wx:if="{{bill}}">
+    <view wx:if="{{customPending && !settlementPending && (!bill || bill.status !== 'open')}}" class="merchant-panel merchant-state bill-recovery bill-custom-recovery" aria-role="status">
+        <text class="merchant-state-title">加项结果待确认</text>
+        <text>{{pendingCustomName}} · {{pendingCustomAmount}}</text>
+        <text wx:if="{{editorError}}">{{editorError}}</text>
+        <button id="bill-confirm-custom-result" class="btn-primary merchant-button" disabled="{{saving}}" loading="{{saving}}" bindtap="confirmCustomResult">确认原提交</button>
+    </view>
+    <view wx:if="{{!bill && !error && !settlementPending && !customPending}}" class="merchant-panel merchant-state" aria-role="status">正在读取桌账…</view>
+    <block wx:if="{{bill && !settlementPending}}">
         <view class="bill-hero merchant-panel">
-            <view class="bill-between"><text class="bill-title">{{bill.tableLabel}}</text><text class="merchant-status {{bill.status === 'open' || bill.status === 'settled' ? 'is-active' : ''}}">{{bill.statusText}}</text></view>
-            <view class="bill-between bill-money">
-                <view><text class="muted">应收</text><text class="bill-total">{{bill.totalText}}</text></view>
-                <view wx:if="{{bill.receivedText}}"><text class="muted">实收</text><text class="bill-total">{{bill.receivedText}}</text></view>
+            <view class="bill-between">
+                <text class="bill-title">{{bill.tableLabel}}</text>
+                <view class="bill-heading-actions">
+                    <text class="merchant-status {{bill.status === 'open' || bill.status === 'settled' ? 'is-active' : ''}}">{{bill.statusText}}</text>
+                    <button wx:if="{{bill.status === 'open'}}" class="ui-icon-button" aria-label="桌账更多操作" disabled="{{saving}}" bindtap="openBillActions">
+                        <ui-icon name="more" tone="muted" aria-hidden="{{true}}" />
+                    </button>
+                </view>
             </view>
-            <text class="muted">{{bill.timeText}}</text>
+            <view class="bill-between bill-money">
+                <view><text class="muted">{{bill.receivedText ? '实收' : '桌账应收'}}</text><text class="bill-total">{{bill.receivedText || bill.totalText}}</text></view>
+                <view wx:if="{{bill.receivedText && bill.receivedText !== bill.totalText}}">
+                    <text class="muted">应收</text><text class="bill-expected">{{bill.totalText}}</text>
+                </view>
+            </view>
+            <view class="bill-hero-meta">
+                <text wx:if="{{bill.persons}}" class="muted">{{bill.persons}} 位用餐</text>
+                <text wx:if="{{bill.timeText}}" class="muted">{{bill.timeText}}</text>
+            </view>
             <text wx:if="{{bill.reason}}" class="bill-reason">{{bill.reason}}</text>
         </view>
 
         <view wx:if="{{bill.status === 'open' && bill.kitchenChanges.length}}" class="merchant-panel kitchen-changes">
-            <text class="merchant-section-title">备餐调整</text>
+            <view class="bill-icon-heading"><ui-icon name="warning" tone="accent" /><text class="merchant-section-title">备餐调整</text></view>
             <view wx:for="{{bill.kitchenChanges}}" wx:key="_id" class="bill-event">
                 <text>{{item.text}}</text><text class="muted">{{item.timeText}}</text>
             </view>
         </view>
         <view class="bill-between section-head batch-heading">
-            <text class="merchant-section-title">发送批次</text>
-            <button size="mini" wx:if="{{bill.status === 'open'}}" class="btn-ghost merchant-button compact" data-type="add" bindtap="openPicker">店员代点</button>
+            <text class="merchant-section-title">发菜批次</text>
+            <view wx:if="{{bill.status === 'open'}}" class="bill-add-actions">
+                <button size="mini" class="btn-ghost merchant-button ui-icon-label" data-type="add" disabled="{{saving}}" bindtap="openPicker">
+                    <ui-icon name="plus" tone="accent" /><text>代点菜品</text>
+                </button>
+                <button size="mini" id="bill-add-custom" class="btn-plain merchant-button ui-icon-label" disabled="{{saving}}" bindtap="openCustomItem">
+                    <ui-icon name="{{customPending ? 'clock' : 'edit'}}" tone="muted" /><text>{{customPending ? '确认加项结果' : '自定义加项'}}</text>
+                </button>
+            </view>
         </view>
+        <view wx:if="{{!bill.batches.length}}" class="merchant-panel bill-no-batches"><text class="merchant-meta">暂无发菜批次</text></view>
         <view wx:for="{{bill.batches}}" wx:for-item="batch" wx:key="_id" class="merchant-panel batch-card {{batch.status === 'pending' ? 'batch-pending' : ''}}">
-            <view class="bill-between"><text class="batch-name">{{batch.kindText}}</text><text class="merchant-status {{batch.status === 'pending' ? 'is-pending' : batch.status === 'accepted' ? 'is-active' : ''}}">{{batch.statusText}}</text></view>
+            <view class="bill-between"><text class="batch-name">{{batch.kindText}}</text><text class="merchant-status {{batch.status === 'pending' ? 'is-pending' : (batch.status === 'accepted' || batch.status === 'completed' ? 'is-active' : '')}}">{{batch.statusText}}</text></view>
             <text class="muted">{{batch.timeText}}</text>
-            <view wx:for="{{batch.items}}" wx:for-item="line" wx:key="_id" class="bill-line">
-                <view class="bill-between">
-                    <view><text>{{line.name}} × {{line.qty}}</text><text wx:if="{{line.specLabel}}" class="batch-spec muted">{{line.specLabel}}</text></view>
-                    <text>{{line.subtotalText}}</text>
+            <view wx:for="{{batch.items}}" wx:for-item="line" wx:key="_id" class="bill-line bill-between">
+                <view class="bill-line-copy">
+                    <text>{{line.name}}{{!line.qty ? ' · 已撤' : (batch.isCustom && line.qty === 1 ? '' : ' × ' + line.qty)}}</text>
+                    <text wx:if="{{line.specLabel}}" class="batch-spec muted">{{line.specLabel}}</text>
                 </view>
-                <button size="mini" wx:if="{{bill.status === 'open' && batch.status !== 'cancelled' && batch.kind !== 'opening' && !line.isPot}}"
-                    class="btn-ghost merchant-button compact inline-edit" data-batch="{{batch._id}}" data-line="{{line._id}}" bindtap="changeQuantity">改数量</button>
+                <text class="bill-line-amount">{{line.subtotalText}}</text>
+                <button wx:if="{{bill.status === 'open' && batch.status !== 'cancelled' && batch.kind !== 'opening' && !line.isPot}}"
+                    class="ui-icon-button bill-inline-action" aria-label="修改{{line.name}}数量" disabled="{{saving}}" data-batch="{{batch._id}}" data-line="{{line._id}}" bindtap="changeQuantity"><ui-icon name="edit" tone="accent" /></button>
             </view>
             <view wx:if="{{bill.status === 'open' && batch.status === 'pending'}}" class="bill-buttons">
-                <button size="mini" class="btn-primary merchant-button compact" disabled="{{saving}}" data-batch="{{batch._id}}" bindtap="acceptBatch">接单</button>
-                <button size="mini" wx:if="{{batch.canCancel}}" class="btn-plain merchant-button compact merchant-danger" disabled="{{saving}}" data-batch="{{batch._id}}" bindtap="cancelBatch">取消批次</button>
+                <button size="mini" wx:if="{{batch.canCancel}}" class="merchant-button compact cancel-batch" disabled="{{saving}}" data-batch="{{batch._id}}" bindtap="cancelBatch">取消批次</button>
+                <button size="mini" class="btn-primary merchant-button compact accept-batch ui-icon-label" disabled="{{saving}}" data-batch="{{batch._id}}" bindtap="acceptBatch"><ui-icon name="check" tone="light" /><text>接单</text></button>
             </view>
         </view>
 
         <view class="merchant-panel bill-panel">
-            <view class="bill-between section-head"><text class="merchant-section-title">{{bill.persons}} 位用餐</text><button size="mini" wx:if="{{bill.status === 'open'}}" class="btn-ghost merchant-button compact" bindtap="changePersons">改人数</button></view>
+            <view class="bill-between section-head">
+                <text class="merchant-section-title">用餐人数 · {{bill.persons}} 位</text>
+                <button wx:if="{{bill.status === 'open'}}" class="ui-icon-button" aria-label="修改用餐人数" disabled="{{saving}}" bindtap="changePersons"><ui-icon name="edit" tone="accent" /></button>
+            </view>
             <view wx:for="{{bill.fees}}" wx:key="_id" class="bill-line bill-between">
                 <text>{{item.name}} × {{item.qty}}</text><text>{{item.subtotalText}}</text>
             </view>
@@ -53,36 +89,41 @@
         <view class="merchant-panel bill-panel">
             <view class="bill-between section-head">
                 <text class="merchant-section-title">锅底</text>
-                <button size="mini" wx:if="{{bill.status === 'open'}}" class="btn-ghost merchant-button compact" data-type="potAdd" bindtap="openPicker">加锅</button>
+                <button size="mini" wx:if="{{bill.status === 'open'}}" class="btn-ghost merchant-button compact ui-icon-label" data-type="potAdd" disabled="{{saving}}" bindtap="openPicker"><ui-icon name="plus" tone="accent" /><text>加锅</text></button>
             </view>
             <view wx:for="{{bill.pots}}" wx:key="_id" class="bill-line">
                 <view class="bill-between"><text>{{item.name}} × {{item.qty}}</text><text>{{item.subtotalText}}</text></view>
                 <text wx:if="{{item.specLabel}}" class="muted">{{item.specLabel}}</text>
                 <view wx:if="{{bill.status === 'open'}}" class="bill-buttons">
-                    <button size="mini" class="btn-ghost merchant-button compact" data-type="potReplace" data-line="{{item._id}}" bindtap="openPicker">换锅</button>
-                    <button size="mini" class="btn-plain merchant-button compact merchant-danger" data-line="{{item._id}}" bindtap="removePot">撤锅</button>
+                    <button size="mini" class="btn-ghost merchant-button compact ui-icon-label" aria-label="更换{{item.name}}" data-type="potReplace" disabled="{{saving}}" data-line="{{item._id}}" bindtap="openPicker"><ui-icon name="refresh" tone="accent" /><text>换锅</text></button>
+                    <button wx:if="{{bill.pots.length > 1}}" size="mini" class="btn-plain merchant-button compact merchant-danger" aria-label="撤掉{{item.name}}" disabled="{{saving}}" data-line="{{item._id}}" bindtap="removePot">撤锅</button>
                 </view>
             </view>
         </view>
 
         <view wx:if="{{bill.events.length}}" class="merchant-panel bill-panel">
-            <text class="merchant-section-title">桌账动态</text>
-            <view wx:for="{{bill.events}}" wx:key="_id" class="bill-event">
-                <text>{{item.text}}</text><text class="muted">{{item.timeText}}{{item.actorText ? ' · ' + item.actorText : ''}}</text>
-            </view>
+            <button class="bill-disclosure" aria-expanded="{{showEvents}}" bindtap="toggleEvents">
+                <view class="bill-icon-heading"><ui-icon name="history" tone="muted" /><text class="merchant-section-title">桌账动态</text></view>
+                <ui-icon name="{{showEvents ? 'chevron-up' : 'chevron-down'}}" tone="muted" />
+            </button>
+            <block wx:if="{{showEvents}}">
+                <view wx:for="{{bill.events}}" wx:key="_id" class="bill-event">
+                    <text>{{item.text}}</text><text class="muted">{{item.timeText}}{{item.actorText ? ' · ' + item.actorText : ''}}</text>
+                </view>
+            </block>
         </view>
 
         <view wx:if="{{bill.status === 'open'}}" class="merchant-dock bill-dock">
-            <text wx:if="{{bill.pendingCount}}" class="merchant-meta settlement-hint">还有 {{bill.pendingCount}} 批待接单，处理后可结算</text>
+            <text wx:if="{{customPending}}" class="merchant-meta settlement-hint">请先确认自定义加项结果</text>
+            <text wx:elif="{{bill.pendingCount}}" class="merchant-meta settlement-hint">还有 {{bill.pendingCount}} 批待接单，处理后可结算</text>
             <view class="bill-dock-actions">
-                <button class="btn-plain merchant-button merchant-danger" disabled="{{saving}}" bindtap="openVoid">作废</button>
-                <button class="btn-primary merchant-button" disabled="{{saving || bill.pendingCount > 0}}" bindtap="openSettlement">结算 {{bill.totalText}}</button>
+                <button class="btn-primary merchant-button" disabled="{{saving || customPending || bill.pendingCount > 0}}" bindtap="openSettlement">登记实收 {{bill.totalText}}</button>
             </view>
         </view>
     </block>
     <view wx:if="{{editor}}" class="merchant-scrim" bindtap="closeEditor" catchtouchmove="stopScroll"></view>
     <view wx:if="{{editor}}" class="merchant-sheet bill-editor">
-        <view class="merchant-sheet-head"><text class="merchant-section-title">{{editorTitle}}</text><button size="mini" class="merchant-close" aria-label="关闭" disabled="{{saving}}" bindtap="closeEditor">×</button></view>
+        <view class="merchant-sheet-head"><text class="merchant-section-title">{{editorTitle}}</text><button class="ui-icon-button" aria-label="关闭编辑" disabled="{{saving}}" bindtap="closeEditor"><ui-icon name="close" /></button></view>
         <text wx:if="{{editorError}}" class="merchant-notice" aria-role="alert">{{editorError}}</text>
         <block wx:if="{{editor === 'add' || editor === 'potAdd' || editor === 'potReplace'}}">
             <view wx:if="{{pickerLoading}}" class="merchant-state" aria-role="status">正在读取菜单…</view>
@@ -99,24 +140,34 @@
             <scroll-view scroll-y class="merchant-sheet-scroll">
                 <view class="bill-form">
                     <text wx:if="{{editor === 'settle'}}" class="merchant-meta">{{bill.tableLabel}} · 应收 {{bill.totalText}}</text>
+                    <view wx:if="{{editor === 'custom'}}">
+                        <text class="field-label">名称</text>
+                        <input id="bill-custom-name" class="field" value="{{customName}}" bindinput="inputCustomName" disabled="{{saving || customPending}}"
+                            aria-label="加项名称" placeholder="例如 自取饮料" maxlength="60" />
+                    </view>
                     <view wx:if="{{editor !== 'void'}}">
-                        <text class="field-label">{{editor === 'settle' ? '实收金额（元）' : editor === 'persons' ? '用餐人数' : '菜品份数'}}</text>
-                        <input class="field" type="{{editor === 'settle' ? 'digit' : 'number'}}" value="{{fieldValue}}" bindinput="inputValue" disabled="{{saving}}"
+                        <text class="field-label">{{editor === 'custom' ? '金额（元）' : editor === 'settle' ? '实收金额（元）' : editor === 'persons' ? '用餐人数' : '菜品份数'}}</text>
+                        <input id="{{editor === 'custom' ? 'bill-custom-amount' : 'bill-editor-value'}}" class="field"
+                            type="{{editor === 'settle' || editor === 'custom' ? 'digit' : 'number'}}" value="{{fieldValue}}" bindinput="inputValue"
+                            disabled="{{saving || (editor === 'custom' && customPending)}}"
+                            aria-label="{{editor === 'custom' ? '加项金额，元' : editor === 'settle' ? '实收金额，元' : editor === 'persons' ? '用餐人数' : '菜品份数'}}"
                             confirm-type="done" bindconfirm="confirmEditor" />
                     </view>
-                    <view wx:if="{{editor === 'settle' || editor === 'void'}}">
-                        <text class="field-label">{{editor === 'settle' ? '差额原因（有差额时必填）' : '作废原因'}}</text>
+                    <text wx:if="{{editor === 'settle'}}" class="merchant-meta settlement-difference {{showSettlementReason ? 'has-difference' : ''}}" aria-role="status">{{differenceText}}</text>
+                    <view wx:if="{{editor === 'void' || (editor === 'settle' && showSettlementReason)}}">
+                        <text class="field-label">{{editor === 'settle' ? '差额原因（必填）' : '作废原因'}}</text>
                         <textarea class="field bill-reason-input" value="{{reason}}" bindinput="inputReason" maxlength="120" auto-height
+                            aria-label="{{editor === 'settle' ? '差额原因，必填' : '作废原因，必填'}}"
                             disabled="{{saving}}" placeholder="{{editor === 'settle' ? '例如 抹零' : '例如 顾客取消用餐'}}" />
                     </view>
                     <view wx:if="{{editor === 'settle' && bill.cartCount}}" class="bill-between cart-warning">
                         <text>放弃购物车里未发送的 {{bill.cartCount}} 件菜</text>
-                        <switch color="#ad244e" aria-label="放弃未发送的菜" checked="{{discardCart}}" disabled="{{saving}}" bindchange="toggleDiscard" />
+                        <switch color="#805323" aria-label="放弃未发送的菜" checked="{{discardCart}}" disabled="{{saving}}" bindchange="toggleDiscard" />
                     </view>
                 </view>
             </scroll-view>
-            <button class="btn-primary merchant-button {{editor === 'void' ? 'void-submit' : ''}}" loading="{{saving}}" disabled="{{saving}}"
-                bindtap="confirmEditor">{{editor === 'settle' ? '已收款，确认结算' : editor === 'void' ? '确认作废' : '保存修改'}}</button>
+            <button id="bill-confirm-editor" class="btn-primary merchant-button {{editor === 'void' ? 'void-submit' : ''}}" loading="{{saving}}" disabled="{{saving}}"
+                bindtap="confirmEditor">{{editor === 'custom' ? (customPending ? '确认原提交' : '添加到桌账') : editor === 'settle' ? '已收款，确认结算' : editor === 'void' ? '确认作废' : '保存修改'}}</button>
         </block>
     </view>
 </view>

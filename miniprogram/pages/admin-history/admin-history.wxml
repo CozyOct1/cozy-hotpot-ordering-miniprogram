@@ -1,47 +1,63 @@
 <view class="page history-page">
-    <view class="merchant-heading"><text class="merchant-heading-title">历史账单</text></view>
-    <view class="merchant-panel history-filter">
-        <text class="merchant-section-title">筛选账单</text>
-        <view class="filters">
-            <picker mode="date" value="{{dateFrom}}" data-field="dateFrom" bindchange="onDate" disabled="{{busy || exporting}}">
-                <view class="filter-field"><text class="field-label">从</text><text>{{dateFrom || '不限日期'}}</text></view>
-            </picker>
-            <picker mode="date" value="{{dateTo}}" data-field="dateTo" bindchange="onDate" disabled="{{busy || exporting}}">
-                <view class="filter-field"><text class="field-label">至</text><text>{{dateTo || '不限日期'}}</text></view>
-            </picker>
-            <picker range="{{tables}}" range-key="label" value="{{tableIndex}}" bindchange="onTable" disabled="{{busy || exporting}}">
-                <view class="filter-field"><text class="field-label">桌台</text><text>{{tables[tableIndex].label}}</text></view>
-            </picker>
-            <picker range="{{statuses}}" range-key="label" value="{{statusIndex}}" bindchange="onStatus" disabled="{{busy || exporting}}">
-                <view class="filter-field"><text class="field-label">状态</text><text>{{statuses[statusIndex].label}}</text></view>
-            </picker>
+    <view class="history-filter">
+        <view class="date-shortcuts" aria-label="账单日期">
+            <button wx:for="{{datePresets}}" wx:key="key" class="date-shortcut {{selectedDatePreset === item.key ? 'date-shortcut-selected' : ''}}"
+                data-preset="{{item.key}}" aria-pressed="{{selectedDatePreset === item.key}}" disabled="{{busy || exporting}}" bindtap="selectDatePreset">{{item.label}}</button>
         </view>
-        <view class="filter-actions">
-            <button size="mini" class="btn-primary merchant-button compact" disabled="{{busy || exporting}}" loading="{{busy}}" bindtap="query">查询</button>
-            <button size="mini" class="btn-plain merchant-button compact" disabled="{{busy || exporting}}" bindtap="clearFilters">清除</button>
-            <button size="mini" class="btn-ghost merchant-button compact" loading="{{exporting}}" disabled="{{busy || exporting}}" bindtap="exportBills">导出备份</button>
+        <view class="history-filter-heading">
+            <text wx:if="{{appliedLabel}}" class="merchant-meta history-scope">{{appliedLabel}}</text>
+            <button class="btn-plain merchant-button more-filters ui-icon-label" aria-expanded="{{filtersOpen}}" disabled="{{busy || exporting}}" bindtap="toggleFilters">
+                <ui-icon name="filter" tone="accent" /><text>更多筛选</text><ui-icon name="{{filtersOpen ? 'chevron-up' : 'chevron-down'}}" tone="muted" />
+            </button>
         </view>
-        <button size="mini" wx:if="{{filePath}}" class="btn-ghost merchant-button compact share-file" bindtap="shareExport">分享已生成的备份</button>
-        <text wx:if="{{error}}" class="merchant-notice" aria-role="alert">{{error}}</text>
+        <view wx:if="{{filtersOpen}}" class="merchant-panel advanced-filters">
+            <view class="filters">
+                <picker mode="date" value="{{dateFrom}}" data-field="dateFrom" bindchange="onDate" aria-label="开始日期" disabled="{{busy || exporting}}">
+                    <view class="filter-field"><view><text class="field-label">开始日期</text><text>{{dateFrom || '不限'}}</text></view><ui-icon name="chevron-down" tone="muted" /></view>
+                </picker>
+                <picker mode="date" value="{{dateTo}}" data-field="dateTo" bindchange="onDate" aria-label="结束日期" disabled="{{busy || exporting}}">
+                    <view class="filter-field"><view><text class="field-label">结束日期</text><text>{{dateTo || '不限'}}</text></view><ui-icon name="chevron-down" tone="muted" /></view>
+                </picker>
+                <picker range="{{tables}}" range-key="label" value="{{tableIndex}}" bindchange="onTable" aria-label="筛选桌台" disabled="{{busy || exporting || tables.length <= 1}}">
+                    <view class="filter-field"><view><text class="field-label">桌台</text><text>{{tables[tableIndex].label}}</text></view><ui-icon name="chevron-down" tone="muted" /></view>
+                </picker>
+                <picker range="{{statuses}}" range-key="label" value="{{statusIndex}}" bindchange="onStatus" aria-label="筛选账单状态" disabled="{{busy || exporting}}">
+                    <view class="filter-field"><view><text class="field-label">状态</text><text>{{statuses[statusIndex].label}}</text></view><ui-icon name="chevron-down" tone="muted" /></view>
+                </picker>
+            </view>
+            <view class="filter-actions">
+                <button class="btn-plain merchant-button" disabled="{{busy || exporting || (!dateFrom && !dateTo && !tableIndex && !statusIndex && !filtersDirty)}}" bindtap="clearFilters">清除</button>
+                <button class="btn-primary merchant-button ui-icon-label" disabled="{{busy || exporting}}" loading="{{busy}}" bindtap="applyFilters"><ui-icon wx:if="{{!busy}}" name="search" tone="light" /><text>应用筛选</text></button>
+            </view>
+        </view>
     </view>
-    <view class="merchant-section">
-        <text class="merchant-section-title">查询结果</text>
-        <text wx:if="{{rows.length && filtersDirty}}" class="merchant-meta">当前显示上次结果</text>
+    <text wx:if="{{error}}" class="merchant-notice history-feedback" aria-role="alert">{{error}}</text>
+    <view class="merchant-section history-results-heading">
+        <view><text class="merchant-section-title">账单记录</text><text wx:if="{{rows.length && !filtersDirty}}" class="merchant-meta history-count">{{cursor ? '已显示 ' : ''}}{{rows.length}} 条</text></view>
+        <button wx:if="{{rows.length && !filtersDirty}}" size="mini" class="btn-ghost merchant-button compact ui-icon-label" loading="{{exporting}}" disabled="{{busy || exporting}}" bindtap="exportBills"><ui-icon wx:if="{{!exporting}}" name="download" tone="accent" /><text>导出备份</text></button>
     </view>
+    <view wx:if="{{filtersDirty && !busy}}" class="history-draft" aria-role="status">
+        <text class="merchant-meta">{{rows.length ? '新筛选尚未应用，当前仍显示上次结果。' : '新筛选尚未应用。'}}</text>
+        <button wx:if="{{!filtersOpen}}" class="btn-plain merchant-button" bindtap="applyFilters" disabled="{{exporting}}">应用</button>
+    </view>
+    <button wx:if="{{filePath}}" size="mini" class="btn-ghost merchant-button compact ui-icon-label share-file" bindtap="shareExport"><ui-icon name="share" tone="accent" /><text>分享已生成的备份</text></button>
     <view wx:if="{{rows.length}}" class="merchant-panel history-list">
         <button wx:for="{{rows}}" wx:key="_id" size="mini" class="history-row" data-id="{{item._id}}" data-status="{{item.status}}" bindtap="goBill" hover-class="history-pressed" hover-start-time="0" hover-stay-time="100">
             <view class="history-info">
-                <text class="history-name">{{item.tableLabel}}</text>
+                <view class="history-row-heading">
+                    <text class="history-name">{{item.tableLabel}}</text>
+                    <text class="merchant-status {{item.status === 'settled' ? 'is-active' : ''}}">{{item.statusText}}</text>
+                </view>
                 <text class="merchant-meta">{{item.timeText}} · {{item.persons}} 位</text>
-                <text class="merchant-status {{item.status === 'settled' ? 'is-active' : ''}}">{{item.statusText}}</text>
             </view>
             <view class="history-amount">
-                <text>应收 {{item.totalText}}</text>
-                <text wx:if="{{item.receivedText}}">实收 {{item.receivedText}}</text>
+                <text>{{item.receivedText ? '实收 ' + item.receivedText : '应收 ' + item.totalText}}</text>
+                <text wx:if="{{item.receivedText && item.receivedText !== item.totalText}}" class="merchant-meta">应收 {{item.totalText}}</text>
             </view>
+            <ui-icon name="chevron-right" tone="muted" />
         </button>
     </view>
     <view wx:elif="{{busy}}" class="merchant-panel merchant-state" aria-role="status">正在查询账单…</view>
-    <view wx:elif="{{hasQueried && !error}}" class="merchant-panel merchant-state"><text class="merchant-state-title">当前范围没有账单</text><text>可调整日期、桌台或账单状态后再查。</text></view>
-    <button wx:if="{{cursor && !filtersDirty}}" class="btn-ghost merchant-button load-more" disabled="{{busy || exporting}}" loading="{{busy}}" bindtap="loadMore">加载更多</button>
+    <view wx:elif="{{hasQueried && !error && !filtersDirty}}" class="merchant-panel merchant-state"><text class="merchant-state-title">当前范围没有账单</text></view>
+    <button wx:if="{{cursor && !filtersDirty}}" class="btn-ghost merchant-button load-more ui-icon-label" disabled="{{busy || exporting}}" loading="{{busy}}" bindtap="loadMore"><ui-icon wx:if="{{!busy}}" name="chevron-down" tone="accent" /><text>加载更多</text></button>
 </view>

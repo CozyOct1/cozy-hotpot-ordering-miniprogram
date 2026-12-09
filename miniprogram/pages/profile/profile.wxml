@@ -1,19 +1,37 @@
 <view class="page profile-page">
-    <text class="profile-title">{{shopName}}</text>
-    <view class="card profile-table">
-        <view class="profile-context">
-            <text class="muted">当前桌台</text>
-            <text class="profile-table-name">{{tableCode || '未扫码'}}</text>
-        </view>
-        <button size="mini" class="btn-primary btn-small" bindtap="goMenu">{{tableCode ? '返回点餐' : '扫码点餐'}}</button>
+    <view class="profile-hero">
+        <image class="profile-logo" src="/images/brand-logo.png" mode="aspectFit" aria-hidden="true" />
+        <text class="profile-title">{{shopName}}</text>
     </view>
 
     <view class="card profile-links">
-        <button wx:if="{{tableCode}}" size="mini" class="profile-link" bindtap="goOrders">
-            <text>本桌账单</text><text class="profile-arrow" aria-hidden="true">›</text>
+        <button wx:if="{{hasTable}}" class="profile-link" bindtap="goOrders">
+            <view class="profile-link-layout">
+                <ui-icon name="receipt" tone="accent" aria-hidden="{{true}}" />
+                <text class="profile-label">本桌订单</text>
+                <ui-icon name="chevron-right" tone="muted" aria-hidden="{{true}}" />
+            </view>
         </button>
-        <button size="mini" class="profile-link" bindtap="openAdmin">
-            <text>商家工作台</text><text class="profile-arrow" aria-hidden="true">›</text>
+        <button wx:else class="profile-link" bindtap="goMenu">
+            <view class="profile-link-layout">
+                <ui-icon name="bowl" tone="accent" aria-hidden="{{true}}" />
+                <text class="profile-label">去点餐</text>
+                <ui-icon name="chevron-right" tone="muted" aria-hidden="{{true}}" />
+            </view>
         </button>
+        <button wx:if="{{canManage}}" class="profile-link" bindtap="openAdmin">
+            <view class="profile-link-layout">
+                <ui-icon name="store" tone="accent" aria-hidden="{{true}}" />
+                <text class="profile-label">商家工作台</text>
+                <ui-icon name="chevron-right" tone="muted" aria-hidden="{{true}}" />
+            </view>
+        </button>
+        <view wx:elif="{{roleCheckFailed}}" class="profile-link profile-link-layout profile-error">
+            <ui-icon name="warning" tone="muted" aria-hidden="{{true}}" />
+            <text class="profile-label" aria-role="status">{{checkingRole ? '正在验证商家身份' : '商家身份验证失败'}}</text>
+            <button class="ui-icon-button btn-plain" aria-label="重新验证商家身份" disabled="{{checkingRole}}" bindtap="checkRole">
+                <ui-icon name="refresh" tone="{{checkingRole ? 'muted' : 'accent'}}" class="{{checkingRole ? 'ui-busy-icon' : ''}}" aria-hidden="{{true}}" />
+            </button>
+        </view>
     </view>
 </view>

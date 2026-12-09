@@ -1,0 +1,170 @@
+.home {
+    --home-hairline: rgba(48, 36, 31, .10);
+    display: flex;
+    flex-direction: column;
+    gap: 24rpx;
+    min-height: 0;
+    padding-bottom: 40rpx;
+}
+
+.home-hero {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 30rpx;
+    background: var(--ink);
+}
+
+.hero-swiper { height: 74vw; max-height: 328px; }
+.hero-image { display: block; width: 100%; height: 100%; }
+
+.hero-caption {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 37%;
+    justify-content: flex-end;
+    padding: 42rpx 28rpx 19px;
+    color: var(--on-accent);
+    background: linear-gradient(180deg, rgba(43, 27, 20, 0), rgba(43, 27, 20, .87));
+    pointer-events: none;
+}
+
+.hero-title {
+    padding-right: 124px;
+    font-size: 46rpx;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.home button.hero-toggle {
+    position: absolute;
+    top: 10rpx;
+    right: 10rpx;
+    background: transparent;
+    border-radius: 50%;
+}
+
+.hero-toggle-disc {
+    --icon-size: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(43, 27, 20, .77);
+}
+
+.hero-dots { position: absolute; right: 12rpx; bottom: 9px; display: flex; }
+.hero-dot-slot { flex: 0 0 44px; }
+.home .hero-dot-slot button.hero-dot {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+}
+.hero-dot view { width: 6px; height: 6px; border-radius: 99rpx; background: var(--on-accent); opacity: .72; }
+.hero-dot.is-current view { width: 14px; opacity: 1; }
+.home button.hero-toggle:focus-visible,
+.home button.hero-dot:focus-visible { outline-color: var(--on-accent); outline-offset: -3rpx; }
+
+.home .dine-card {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    padding: 18rpx 20rpx;
+    border-color: var(--home-hairline);
+}
+.dine-logo { width: 84rpx; height: 84rpx; border-radius: 50%; flex: none; }
+.dine-text { flex: 1; min-width: 0; font-size: 34rpx; overflow-wrap: anywhere; }
+.home button.dine-action {
+    gap: 8rpx;
+    width: auto;
+    min-height: 46px;
+    margin: 0;
+    padding: 0 20rpx;
+    flex: none;
+    white-space: nowrap;
+}
+
+.section-heading { margin: 2rpx 0 16rpx; font-size: 32rpx; }
+.recommendation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16rpx; }
+.recommendation-item { display: flex; min-width: 0; }
+.home .recommendation-item button.recommendation {
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1rpx solid var(--home-hairline);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+}
+
+.recommendation-media {
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+    padding-top: 80%;
+    overflow: hidden;
+    background: var(--surface-muted);
+}
+.recommendation-photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.recommendation-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1;
+    gap: 8rpx;
+    min-height: 44px;
+    padding: 10rpx 14rpx;
+}
+.recommendation-title {
+    min-width: 0;
+    font-size: 28rpx;
+    font-weight: 660;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.recommendation-arrow { --icon-size: 16px; flex-shrink: 0; }
+
+.recommendation-list {
+    overflow: hidden;
+    border: 1rpx solid var(--home-hairline);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+}
+.home .recommendation-list .recommendation-item button.recommendation {
+    flex-direction: row;
+    align-items: center;
+    gap: 12rpx;
+    min-height: 54px;
+    padding: 8rpx 16rpx;
+    border: 0;
+    border-radius: 0;
+}
+.recommendation-list .recommendation-item + .recommendation-item { border-top: 1rpx solid var(--home-hairline); }
+.recommendation-list .recommendation-media {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 74rpx;
+    height: 74rpx;
+    padding: 0;
+    border-radius: 12rpx;
+}
+.recommendation-list .recommendation-label { min-width: 0; padding: 4rpx 0; }
+
+.catalog-retry { display: flex; justify-content: space-between; gap: 12rpx; align-items: center; }
+.catalog-retry button { flex-shrink: 0; margin: 0; }

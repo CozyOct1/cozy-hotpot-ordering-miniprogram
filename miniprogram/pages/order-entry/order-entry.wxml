@@ -1,0 +1,46 @@
+<view class="page entry">
+  <view class="entry-badge" aria-hidden="{{true}}">
+    <ui-icon name="{{view === 'error' ? 'warning' : view === 'closed' ? 'check' : view === 'loading' ? 'clock' : view === 'unbound' ? 'scan' : 'bowl'}}" tone="accent" />
+  </view>
+
+  <view class="entry-title" aria-role="{{view === 'loading' ? 'status' : 'heading'}}">
+    {{view === 'unbound' ? '堂食点餐' : view === 'closed' ? '用餐已结束' : view === 'error' ? '餐桌连接失败' : view === 'loading' ? '连接餐桌中…' : tableName}}
+  </view>
+  <view wx:if="{{view === 'open' && persons}}" class="entry-description entry-persons">
+    <ui-icon name="users" tone="muted" aria-hidden="{{true}}" /><text>{{persons}} 位用餐</text>
+  </view>
+  <view wx:if="{{view === 'error'}}" class="entry-description" aria-role="alert">{{errorText}}</view>
+  <view wx:if="{{recommendedDish}}" class="entry-description entry-dish">
+    <text>你选的菜：{{recommendedDish}}</text>
+  </view>
+
+  <block wx:if="{{view === 'unbound'}}">
+    <button class="btn-primary entry-action" bindtap="scanTable">
+      <ui-icon name="scan" tone="light" aria-hidden="{{true}}" /><text>扫桌码</text>
+    </button>
+  </block>
+
+  <block wx:elif="{{view === 'bound' || view === 'open'}}">
+    <button class="btn-primary entry-action" bindtap="startOrder">
+      <text>{{view === 'open' ? '继续点餐' : '开始点餐'}}</text><ui-icon name="arrow-right" tone="light" aria-hidden="{{true}}" />
+    </button>
+    <button class="btn-plain entry-action entry-switch" bindtap="scanTable">
+      <ui-icon name="scan" tone="muted" aria-hidden="{{true}}" /><text>扫码换桌</text>
+    </button>
+  </block>
+
+  <block wx:elif="{{view === 'closed'}}">
+    <button class="btn-primary entry-action" bindtap="scanTable">
+      <ui-icon name="scan" tone="light" aria-hidden="{{true}}" /><text>重新扫码</text>
+    </button>
+  </block>
+
+  <block wx:elif="{{view === 'error'}}">
+    <button class="btn-primary entry-action" bindtap="retry">
+      <ui-icon name="refresh" tone="light" aria-hidden="{{true}}" /><text>重新连接</text>
+    </button>
+    <button class="btn-plain entry-action entry-switch" bindtap="scanTable">
+      <ui-icon name="scan" tone="muted" aria-hidden="{{true}}" /><text>重新扫码</text>
+    </button>
+  </block>
+</view>

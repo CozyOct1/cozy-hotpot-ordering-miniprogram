@@ -2,15 +2,21 @@
 
 .tables-page { padding-bottom: calc(142rpx + env(safe-area-inset-bottom)); }
 .table-list { padding-block: 2rpx; }
-.table-row { padding: 18rpx 0; }
-.table-row + .table-row { border-top: 1rpx solid var(--line, #efdee4); }
-.table-record { display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; }
-.table-record .merchant-status { flex-shrink: 0; }
-.table-info { display: grid; gap: 5rpx; min-width: 0; overflow-wrap: break-word; }
-.table-name { color: var(--ink, #34232b); font-size: 30rpx; font-weight: 700; }
-.table-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8rpx; margin-top: 12rpx; }
+.table-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6rpx 14rpx; padding: 12rpx 0; }
+.table-row + .table-row { border-top: 1rpx solid var(--line); }
+.table-record { display: flex; align-items: center; flex: 1 1 220rpx; min-width: 0; gap: 12rpx; }
+.table-glyph { display: grid; place-items: center; flex-shrink: 0; width: 56rpx; height: 56rpx; border-radius: 14rpx; background: var(--surface-muted); }
+.table-info { display: grid; gap: 2rpx; min-width: 0; }
+.table-name { color: var(--ink); font-size: 32rpx; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.table-alias { overflow-wrap: break-word; }
+.table-details { display: flex; align-items: center; flex-wrap: wrap; gap: 4rpx 8rpx; }
+.table-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 4rpx; margin-left: auto; }
+.table-actions > button { width: auto; min-width: 44px; min-height: 44px; margin: 0; padding-inline: 10rpx; white-space: nowrap; }
+.table-actions button.table-qr { padding-inline: 14rpx; }
+.table-actions button.table-secondary { color: var(--muted); }
 .field-gap { margin-top: 22rpx; }
+.table-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16rpx; }
 .switch-row { min-height: 76rpx; margin-top: 12rpx; }
 .switch-row .field-label { margin: 0; }
 .qr-image-wrap { display: grid; justify-items: center; gap: 10rpx; }
-.qr-image { width: 360rpx; height: 360rpx; max-width: 70vw; max-height: 42vh; border-radius: var(--radius-control, 16rpx); background: var(--bg, #fff7f8); }
+.qr-image { width: 360rpx; height: 360rpx; max-width: 70vw; max-height: 42vh; border-radius: var(--radius-control, 16rpx); background: var(--bg); }

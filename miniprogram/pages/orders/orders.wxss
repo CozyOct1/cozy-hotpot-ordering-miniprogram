@@ -1,51 +1,76 @@
-.orders-page { padding: 24rpx var(--page-gutter, 28rpx) calc(36rpx + env(safe-area-inset-bottom)); }
-.orders-page button { min-width: 0; }
+.orders-page { padding: 24rpx var(--page-gutter, 28rpx) 36rpx; }
+.orders-page button.current-order { gap: 6rpx; min-height: 44px; margin: 0 0 16rpx; background: transparent; color: var(--accent); padding: 0 8rpx 0 0; }
 .orders-notice {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 14rpx;
     margin-bottom: 16rpx;
     padding: 14rpx 18rpx;
     border-radius: var(--radius-control, 16rpx);
-    color: var(--warning, #805323);
-    background: var(--warning-bg, #fff3df);
+    color: var(--warning);
+    background: var(--warning-bg);
     font-size: 25rpx;
     line-height: 1.45;
 }
 .orders-notice text { min-width: 0; overflow-wrap: anywhere; }
-.orders-notice button { flex-shrink: 0; margin: 0; }
-.orders-empty { display: flex; flex-direction: column; align-items: center; gap: 16rpx; padding: 36rpx 24rpx; text-align: center; }
+.orders-notice ui-icon { flex-shrink: 0; }
+.submission-notice {
+    --icon-size: 17px;
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    padding: 16rpx 20rpx;
+    margin-bottom: 20rpx;
+    border-radius: var(--radius-control);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+.orders-empty { display: flex; flex-direction: column; align-items: center; gap: 16rpx; padding: 48rpx 24rpx; text-align: center; }
 .orders-empty .subtitle { line-height: 1.5; overflow-wrap: anywhere; }
-.orders-empty button { min-height: 76rpx; margin: 0; }
-.bill-overview { margin-bottom: 16rpx; }
-.bill-overview-main, .bill-line, .batch-heading { display: flex; justify-content: space-between; gap: 16rpx; align-items: center; }
-.bill-overview-main { align-items: flex-end; }
-.bill-overview-table { min-width: 0; }
+.orders-empty button.orders-retry { gap: 8rpx; min-width: 44px; min-height: 44px; margin: 4rpx 0 0; }
+.orders-icon { --icon-size: 28px; display: grid; place-items: center; width: 92rpx; height: 92rpx; border-radius: 24rpx; background: var(--accent-soft); }
+.orders-heading, .bill-summary, .bill-line, .batch-heading, .batches-title { display: flex; justify-content: space-between; align-items: center; gap: 16rpx; }
+.orders-heading { margin: 10rpx 0 20rpx; }
+.orders-heading-copy { display: grid; gap: 6rpx; min-width: 0; }
+.orders-tools { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: 12rpx; }
+.orders-tools button.order-refresh { flex-shrink: 0; margin: 0; }
+.orders-page button.order-recovery { width: 100%; gap: 10rpx; min-height: 44px; margin: 0 0 16rpx; padding: 0 16rpx; text-align: left; }
+.order-recovery > text { flex: 1; }
 .bill-status, .batch-status {
     flex-shrink: 0;
+    box-sizing: border-box;
     display: inline-block;
+    max-width: 100%;
     padding: 5rpx 13rpx;
     border-radius: 999rpx;
-    background: var(--bg, #fff7f8);
-    color: var(--muted, #725662);
+    background: var(--surface-muted);
+    color: var(--muted);
     font-size: 23rpx;
+    overflow-wrap: anywhere;
 }
-.bill-status-open, .batch-status-pending { background: var(--warning-bg, #fff3df); color: var(--warning, #805323); }
-.bill-status-settled, .batch-status-accepted { background: var(--success-bg, #edf7ef); color: var(--success, #2f6648); }
-.bill-table { margin: 8rpx 0 4rpx; font-size: 38rpx; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
-.bill-persons, .bill-total-label, .bill-received { color: var(--muted, #725662); font-size: 24rpx; }
-.bill-summary { display: flex; text-align: right; flex-direction: column; gap: 6rpx; flex-shrink: 0; }
-.bill-total { color: var(--accent, #ad244e); font-size: 43rpx; line-height: 1.18; font-weight: 750; font-variant-numeric: tabular-nums; }
-.bill-return { width: 100%; min-height: 74rpx; margin: 20rpx 0 0; border-radius: var(--radius-control, 16rpx); font-size: 27rpx; }
-.order-card { padding: 24rpx; }
-.order-card .title { display: block; margin-bottom: 8rpx; }
+.batch-status-pending { background: var(--warning-bg); color: var(--warning); }
+.bill-status-open, .bill-status-settled, .batch-status-accepted, .batch-status-completed { background: var(--success-bg); color: var(--success); }
+.bill-status-void, .batch-status-cancelled { background: var(--accent-soft); color: var(--danger); }
+.bill-table { font-size: 46rpx; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+.bill-persons, .bill-received { color: var(--muted); font-size: 25rpx; }
+.bill-persons { --icon-size: 15px; display: flex; gap: 7rpx; align-items: center; }
+.bill-overview { padding: 26rpx 24rpx; border-color: transparent; }
+.bill-summary { flex-wrap: wrap; }
+.bill-total { color: var(--accent); font-size: 48rpx; line-height: 1.16; font-weight: 750; font-variant-numeric: tabular-nums; }
+.batches-title button.bill-return { gap: 7rpx; width: auto; min-height: 44px; margin: 0; padding: 0 22rpx; font-size: 26rpx; }
+.order-card { padding: 24rpx; border-color: var(--line-soft); }
+.section-title { display: block; font-size: 30rpx; font-weight: 700; }
 .bill-line { padding: 14rpx 0; font-size: 27rpx; }
-.bill-line + .bill-line { border-top: 1rpx solid var(--line, #efdee4); }
+.bill-line:last-child { padding-bottom: 0; }
+.bill-line + .bill-line, .bill-received { border-top: 1rpx solid var(--line-soft); }
+.bill-received { margin-top: 18rpx; }
 .bill-line-copy { display: flex; flex-direction: column; gap: 4rpx; min-width: 0; overflow-wrap: anywhere; }
 .bill-line > text { flex-shrink: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-.cancelled-line { color: var(--muted, #725662); }
-.batches-title { margin: 24rpx 2rpx 12rpx; font-size: 28rpx; font-weight: 700; }
-.batch-heading { padding: 4rpx 0; }
+.cancelled-line { color: var(--muted); }
+.batches-title { margin: 18rpx 2rpx 12rpx; }
+.opening-costs { margin-top: 24rpx; }
+.batch-heading { flex-wrap: wrap; padding: 4rpx 0; }
 .batch-overview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4rpx 12rpx; min-width: 0; }
-.batch-name { font-size: 28rpx; font-weight: 700; }
+.batch-name { font-size: 28rpx; font-weight: 700; overflow-wrap: anywhere; }

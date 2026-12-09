@@ -1,25 +1,28 @@
 <view class="page manage-page">
-    <view class="merchant-heading"><text class="merchant-heading-title">菜单管理</text></view>
     <view class="tabs">
-        <button class="tab merchant-button {{activeTab === 'dish' ? 'tab-active' : ''}}" data-tab="dish" bindtap="switchTab" aria-selected="{{activeTab === 'dish'}}">菜品</button>
-        <button class="tab merchant-button {{activeTab === 'category' ? 'tab-active' : ''}}" data-tab="category" bindtap="switchTab" aria-selected="{{activeTab === 'category'}}">分类</button>
+        <button class="tab merchant-button ui-icon-label {{activeTab === 'dish' ? 'tab-active' : ''}}" data-tab="dish" bindtap="switchTab" aria-pressed="{{activeTab === 'dish'}}"><ui-icon name="bowl" tone="{{activeTab === 'dish' ? 'accent' : 'muted'}}" /><text>菜品</text></button>
+        <button class="tab merchant-button ui-icon-label {{activeTab === 'category' ? 'tab-active' : ''}}" data-tab="category" bindtap="switchTab" aria-pressed="{{activeTab === 'category'}}"><ui-icon name="menu" tone="{{activeTab === 'category' ? 'accent' : 'muted'}}" /><text>分类</text></button>
     </view>
 
     <view wx:if="{{viewState === 'loading'}}" class="merchant-panel merchant-state" aria-role="status"><text>正在加载菜单…</text></view>
     <view wx:elif="{{viewState === 'error'}}" class="merchant-panel merchant-state" aria-role="alert">
         <text class="merchant-state-title">菜单加载失败</text>
-        <text>{{errorText}}</text><button size="mini" class="btn-ghost merchant-button compact" bindtap="loadData">重新加载</button>
+        <text>{{errorText}}</text><button class="btn-ghost merchant-button ui-icon-label" bindtap="loadData"><ui-icon name="refresh" tone="accent" /><text>重试</text></button>
     </view>
     <block wx:else>
         <view wx:if="{{activeTab === 'dish'}}" class="search-row">
-            <input class="field search-field" placeholder="搜索菜名、介绍或标签" value="{{search}}" bindinput="onSearch" aria-label="搜索菜品" confirm-type="search" />
-            <picker range="{{filterNames}}" value="{{filterCategory}}" bindchange="onFilter" aria-label="筛选菜品分类">
-                <view class="filter-picker"><text>{{filterNames[filterCategory]}}</text><text>⌄</text></view>
+            <view class="field search-box">
+                <ui-icon name="search" tone="muted" />
+                <input class="search-field" placeholder="搜索菜品" value="{{search}}" bindinput="onSearch" aria-label="按菜名、别名或标签搜索" confirm-type="search" />
+                <button wx:if="{{search}}" class="ui-icon-button search-clear" aria-label="清空搜索词" bindtap="clearKeyword"><ui-icon name="close" tone="muted" /></button>
+            </view>
+            <picker range="{{filterNames}}" value="{{filterCategory}}" bindchange="onFilter" aria-label="菜品分类：{{filterNames[filterCategory]}}">
+                <view class="filter-picker {{filterCategory ? 'filter-selected' : ''}}"><ui-icon name="filter" tone="{{filterCategory ? 'accent' : 'muted'}}" /><text>{{filterNames[filterCategory]}}</text></view>
             </picker>
         </view>
         <view wx:if="{{!displayList.length}}" class="merchant-panel merchant-state">
             <text class="merchant-state-title">{{activeTab === 'category' ? '还没有分类' : search || filterCategory ? '没有匹配的菜品' : '还没有菜品'}}</text>
-            <button wx:if="{{search || filterCategory}}" size="mini" class="btn-ghost merchant-button compact" bindtap="clearSearch">清除筛选</button>
+            <button wx:if="{{activeTab === 'dish' && (search || filterCategory)}}" class="btn-ghost merchant-button ui-icon-label" bindtap="clearSearch"><ui-icon name="close" tone="accent" /><text>清除筛选</text></button>
         </view>
         <view wx:else class="merchant-panel catalog-list">
             <view wx:for="{{displayList}}" wx:key="_id" class="catalog-row">
@@ -28,93 +31,172 @@
                     <view class="list-info">
                         <text class="list-name">{{item.name}}</text>
                         <block wx:if="{{activeTab === 'dish'}}">
-                            <text class="list-meta">{{item.labelText}}</text>
-                            <view class="list-state"><text class="list-price">{{item.priceText}}</text><text class="merchant-status {{item.enabled === false ? '' : item.soldOut ? 'is-pending' : 'is-active'}}">{{item.stateText}}</text></view>
+                            <text wx:if="{{item.labelText}}" class="list-meta">{{item.labelText}}</text>
+                            <view class="list-state"><text class="list-price">{{item.priceText}}</text><text wx:if="{{item.enabled === false || item.soldOut}}" class="merchant-status {{item.enabled === false ? '' : 'is-pending'}}">{{item.stateText}}</text></view>
                         </block>
-                        <text wx:else class="list-meta">{{item.dishCount}} 道菜 · {{item.sortText}} · {{item.enabled ? '显示中' : '已隐藏'}}</text>
+                        <block wx:else>
+                            <text class="list-meta">{{item.dishCount}} 道菜 · {{item.sortText}}</text>
+                            <text wx:if="{{item.enabled === false}}" class="merchant-status">已隐藏</text>
+                        </block>
                     </view>
                 </view>
                 <view class="list-actions">
-                    <button size="mini" class="btn-ghost merchant-button compact" data-id="{{item._id}}" disabled="{{!!actionId}}" bindtap="openEdit">编辑</button>
-                    <button size="mini" wx:if="{{activeTab === 'dish'}}" class="btn-plain merchant-button compact" data-id="{{item._id}}" disabled="{{!!actionId}}" bindtap="toggleSoldOut">{{item.soldOut ? '恢复销售' : '标记售罄'}}</button>
-                    <button size="mini" class="btn-plain merchant-button compact merchant-danger" data-id="{{item._id}}" disabled="{{!!actionId}}" bindtap="removeItem">移除</button>
+                    <button class="ui-icon-button edit-button" data-id="{{item._id}}" aria-label="编辑{{item.name}}" disabled="{{!!actionId}}" bindtap="openEdit"><ui-icon name="edit" tone="accent" /></button>
+                    <button wx:if="{{activeTab === 'dish'}}" class="ui-icon-button" data-id="{{item._id}}" aria-label="{{item.name}}的更多操作" disabled="{{!!actionId}}" bindtap="openDishActions"><ui-icon name="more" /></button>
+                    <button wx:else class="ui-icon-button" data-id="{{item._id}}" aria-label="移除分类{{item.name}}" disabled="{{!!actionId}}" bindtap="removeCategory"><ui-icon name="trash" tone="muted" /></button>
                 </view>
             </view>
         </view>
-        <button wx:if="{{hasMore}}" class="btn-ghost merchant-button more-dishes" bindtap="showMore">加载更多（{{displayList.length}} / {{matchCount}}）</button>
+        <button wx:if="{{hasMore}}" class="btn-ghost merchant-button more-dishes ui-icon-label" bindtap="showMore"><ui-icon name="chevron-down" tone="accent" /><text>更多菜品（{{displayList.length}} / {{matchCount}}）</text></button>
         <view class="merchant-dock">
-            <button class="btn-primary merchant-button" disabled="{{!!actionId}}" bindtap="openCreate">{{activeTab === 'dish' && categories.length ? '新增菜品' : '新增分类'}}</button>
+            <button wx:if="{{activeTab === 'dish' && dishes.length}}" class="btn-ghost merchant-button ui-icon-label" disabled="{{!!actionId}}" bindtap="openBatch"><ui-icon name="image" tone="accent" /><text>批量配图</text></button>
+            <button class="btn-primary merchant-button ui-icon-label" disabled="{{!!actionId}}" bindtap="openCreate"><ui-icon name="plus" tone="light" /><text>{{activeTab === 'dish' && categories.length ? '新增菜品' : '新增分类'}}</text></button>
         </view>
     </block>
 
     <view wx:if="{{showEditor}}" class="merchant-scrim" bindtap="closeEditor" catchtouchmove="stopScroll"></view>
-    <view wx:if="{{showEditor}}" class="merchant-sheet editor-sheet">
+    <view wx:if="{{showEditor}}" class="merchant-sheet editor-sheet" aria-role="dialog" aria-label="{{activeTab === 'dish' ? '菜品编辑' : '分类编辑'}}">
         <view class="merchant-sheet-head">
             <text class="merchant-section-title">{{editingId ? '编辑' : '新增'}}{{activeTab === 'dish' ? '菜品' : '分类'}}</text>
-            <button size="mini" class="merchant-close" aria-label="关闭" disabled="{{saving || uploading}}" bindtap="closeEditor">×</button>
+            <button class="merchant-close ui-icon-button" disabled="{{saving || uploading}}" aria-label="关闭编辑" bindtap="closeEditor"><ui-icon name="close" /></button>
         </view>
         <scroll-view scroll-y class="merchant-sheet-scroll">
             <text class="field-label">名称</text>
-            <input class="field" maxlength="60" value="{{form.name}}" data-field="name" bindinput="onField" />
+            <input class="field" maxlength="60" value="{{form.name}}" data-field="name" bindinput="onField" disabled="{{saving || uploading}}" aria-label="名称" />
             <block wx:if="{{activeTab === 'dish'}}">
-                <text class="field-label field-gap">主分类</text>
-                <picker range="{{categoryNames}}" value="{{categoryIndex}}" bindchange="onCategory">
-                    <view class="field picker-field">{{categoryNames[categoryIndex] || '先创建分类'}} ▾</view>
-                </picker>
-                <text class="field-label field-gap">单价（元）</text>
-                <input class="field" type="digit" value="{{form.priceYuan}}" data-field="priceYuan" bindinput="onField" />
-                <text class="field-label field-gap">描述</text>
-                <textarea class="field desc-field" maxlength="400" value="{{form.desc}}" data-field="desc" bindinput="onField" />
-                <text class="field-label field-gap">标签（用顿号分隔）</text>
-                <input class="field" placeholder="例如 招牌、微辣" value="{{form.tags}}" data-field="tags" bindinput="onField" />
-                <text class="field-label field-gap">图片</text>
-                <view class="image-row">
-                    <image wx:if="{{form.imageUrl || form.image}}" class="list-img" src="{{form.imageUrl || form.image}}" mode="aspectFill" />
-                    <button size="mini" class="btn-ghost merchant-button compact" bindtap="chooseImage" disabled="{{uploading}}">{{uploading ? '正在上传' : '选择图片'}}</button>
-                    <button size="mini" wx:if="{{form.image}}" class="btn-plain merchant-button compact" bindtap="removeImage">恢复默认</button>
+                <view class="editor-core-grid field-gap">
+                    <view>
+                        <text class="field-label">主分类</text>
+                        <picker range="{{categoryNames}}" value="{{categoryIndex}}" bindchange="onCategory" disabled="{{saving || uploading}}" aria-label="主分类">
+                            <view class="field picker-field"><text>{{categoryNames[categoryIndex] || '先创建分类'}}</text><ui-icon name="chevron-down" tone="muted" /></view>
+                        </picker>
+                    </view>
+                    <view>
+                        <text class="field-label">单价（元）</text>
+                        <input class="field" type="digit" value="{{form.priceYuan}}" data-field="priceYuan" bindinput="onField" disabled="{{saving || uploading}}" aria-label="单价，元" />
+                    </view>
                 </view>
-                <view class="row-between switch-row"><text class="field-label">作为开桌锅底</text>
-                    <switch checked="{{form.isPot}}" color="#ad244e" data-field="isPot" bindchange="onField" /></view>
-                <view class="row-between switch-row"><text class="field-label">暂时售罄</text>
-                    <switch checked="{{form.soldOut}}" color="#ad244e" data-field="soldOut" bindchange="onField" /></view>
-                <view class="row-between spec-heading"><text class="field-label">规格</text><button size="mini" class="btn-plain merchant-button compact" bindtap="addGroup">加规格组</button></view>
-                <view wx:for="{{form.specs}}" wx:for-item="group" wx:for-index="groupIndex" class="spec-editor">
-                    <view class="row-between">
-                        <input class="field spec-name" placeholder="规格组名称" maxlength="40" value="{{group.name}}" data-group="{{groupIndex}}" data-field="name" bindinput="updateGroup" />
-                        <button size="mini" class="btn-plain merchant-button compact merchant-danger" data-group="{{groupIndex}}" bindtap="removeGroup">移除组</button>
+            </block>
+            <view class="editor-status">
+                <view class="row-between switch-row"><text class="field-label">在顾客菜单显示</text>
+                    <switch checked="{{form.enabled}}" color="#a83328" data-field="enabled" bindchange="onField" disabled="{{saving || uploading}}" aria-label="在顾客菜单显示" /></view>
+                <view wx:if="{{activeTab === 'dish'}}" class="row-between switch-row"><text class="field-label">暂时售罄</text>
+                    <switch checked="{{form.soldOut}}" color="#805323" data-field="soldOut" bindchange="onField" disabled="{{saving || uploading}}" aria-label="暂时售罄" /></view>
+            </view>
+            <block wx:if="{{activeTab === 'dish'}}">
+                <button class="editor-disclosure" bindtap="toggleDetails" aria-expanded="{{showDetails}}" disabled="{{saving || uploading}}">
+                    <text>描述、图片与搜索</text><ui-icon name="{{showDetails ? 'chevron-up' : 'chevron-down'}}" tone="muted" />
+                </button>
+                <view wx:if="{{showDetails}}" class="editor-section">
+                    <text class="field-label field-gap">描述</text>
+                    <textarea class="field desc-field" maxlength="400" value="{{form.desc}}" data-field="desc" bindinput="onField" disabled="{{saving || uploading}}" aria-label="菜品描述" />
+                    <text class="field-label field-gap">标签（用顿号分隔）</text>
+                    <input class="field" placeholder="例如 招牌、微辣" value="{{form.tags}}" data-field="tags" bindinput="onField" disabled="{{saving || uploading}}" aria-label="标签，用顿号分隔" />
+                    <text class="field-label field-gap">搜索别名（选填）</text>
+                    <input class="field" placeholder="例如 牛肉卷、肥牛" disabled="{{saving || uploading}}" aria-label="搜索别名" maxlength="260" value="{{form.aliases}}" data-field="aliases" bindinput="onField" />
+                    <text class="field-help merchant-meta">用顿号分隔，最多 10 个，每个不超过 24 字。</text>
+                    <text class="field-label field-gap">图片</text>
+                    <view class="image-row">
+                        <image wx:if="{{form.imageUrl || form.image}}" class="list-img" src="{{form.imageUrl || form.image}}" mode="aspectFill" />
+                        <button class="btn-ghost merchant-button ui-icon-label" bindtap="chooseImage" disabled="{{saving || uploading}}" loading="{{uploading}}"><ui-icon wx:if="{{!uploading}}" name="image" tone="accent" /><text>{{uploading ? '正在上传' : '选图'}}</text></button>
+                        <button wx:if="{{form.image}}" class="btn-plain merchant-button" disabled="{{saving || uploading}}" bindtap="removeImage">恢复默认</button>
                     </view>
-                    <view class="row-between switch-row">
-                        <text class="muted">允许多选</text>
-                        <switch checked="{{group.multi}}" color="#ad244e" data-group="{{groupIndex}}" data-field="multi" bindchange="updateGroup" />
+                </view>
+                <button class="editor-disclosure" bindtap="toggleSpecs" aria-expanded="{{showSpecs}}" disabled="{{saving || uploading}}">
+                    <view class="editor-disclosure-label"><text>规格与排序</text><text wx:if="{{form.specs.length}}" class="merchant-meta">{{form.specs.length}} 组规格</text></view>
+                    <ui-icon name="{{showSpecs ? 'chevron-up' : 'chevron-down'}}" tone="muted" />
+                </button>
+                <view wx:if="{{showSpecs}}" class="editor-section">
+                    <view class="row-between switch-row"><text class="field-label">作为开桌锅底</text>
+                        <switch checked="{{form.isPot}}" color="#a83328" data-field="isPot" bindchange="onField" disabled="{{saving || uploading}}" aria-label="作为开桌锅底" /></view>
+                    <view class="row-between spec-heading"><text class="field-label">规格</text><button class="btn-plain merchant-button ui-icon-label" disabled="{{saving || uploading}}" bindtap="addGroup"><ui-icon name="plus" tone="accent" /><text>添加规格组</text></button></view>
+                    <view wx:for="{{form.specs}}" wx:for-item="group" wx:for-index="groupIndex" class="spec-editor">
+                        <view class="row-between">
+                            <input class="field spec-name" placeholder="规格组名称" maxlength="40" value="{{group.name}}" data-group="{{groupIndex}}" data-field="name" bindinput="updateGroup" disabled="{{saving || uploading}}" aria-label="第{{groupIndex + 1}}组规格名称" />
+                            <button class="ui-icon-button" data-group="{{groupIndex}}" bindtap="removeGroup" disabled="{{saving || uploading}}" aria-label="移除第{{groupIndex + 1}}组规格"><ui-icon name="trash" tone="muted" /></button>
+                        </view>
+                        <view class="row-between switch-row">
+                            <text class="muted">允许多选</text>
+                            <switch checked="{{group.multi}}" color="#a83328" data-group="{{groupIndex}}" data-field="multi" bindchange="updateGroup" disabled="{{saving || uploading}}" aria-label="第{{groupIndex + 1}}组允许多选" />
+                        </view>
+                        <view class="row-between switch-row">
+                            <text class="muted">必选</text>
+                            <switch checked="{{group.required}}" color="#a83328" data-group="{{groupIndex}}" data-field="required" bindchange="updateGroup" disabled="{{saving || uploading}}" aria-label="第{{groupIndex + 1}}组必选" />
+                        </view>
+                        <view wx:if="{{group.multi}}" class="spec-counts">
+                            <view wx:if="{{group.required}}"><text class="muted">最少选</text>
+                                <input class="field" type="number" value="{{group.min}}" data-group="{{groupIndex}}" data-field="min" bindinput="updateGroup" disabled="{{saving || uploading}}" aria-label="最少选几项" /></view>
+                            <view><text class="muted">最多选</text>
+                                <input class="field" type="number" value="{{group.max}}" data-group="{{groupIndex}}" data-field="max" bindinput="updateGroup" disabled="{{saving || uploading}}" aria-label="最多选几项" /></view>
+                        </view>
+                        <view wx:for="{{group.options}}" wx:for-item="option" wx:for-index="optionIndex" class="option-row">
+                            <input class="field option-label" placeholder="选项" maxlength="40" value="{{option.label}}" data-group="{{groupIndex}}" data-option="{{optionIndex}}" data-field="label" bindinput="updateOption" disabled="{{saving || uploading}}" aria-label="第{{optionIndex + 1}}项的名称" />
+                            <input class="field option-price" type="digit" placeholder="加价（元）" value="{{option.deltaYuan}}" data-group="{{groupIndex}}" data-option="{{optionIndex}}" data-field="deltaYuan" bindinput="updateOption" disabled="{{saving || uploading}}" aria-label="第{{optionIndex + 1}}项的加价，元" />
+                            <button class="ui-icon-button" data-group="{{groupIndex}}" data-option="{{optionIndex}}" bindtap="removeOption" disabled="{{saving || uploading}}" aria-label="移除第{{optionIndex + 1}}个选项"><ui-icon name="trash" tone="muted" /></button>
+                        </view>
+                        <button class="btn-plain merchant-button ui-icon-label" data-group="{{groupIndex}}" disabled="{{saving || uploading}}" bindtap="addOption"><ui-icon name="plus" /><text>加选项</text></button>
                     </view>
-                    <view class="row-between switch-row">
-                        <text class="muted">必选</text>
-                        <switch checked="{{group.required}}" color="#ad244e" data-group="{{groupIndex}}" data-field="required" bindchange="updateGroup" />
-                    </view>
-                    <view wx:if="{{group.multi}}" class="spec-counts">
-                        <view wx:if="{{group.required}}"><text class="muted">最少选</text>
-                            <input class="field" type="number" value="{{group.min}}" data-group="{{groupIndex}}" data-field="min" bindinput="updateGroup" /></view>
-                        <view><text class="muted">最多选</text>
-                            <input class="field" type="number" value="{{group.max}}" data-group="{{groupIndex}}" data-field="max" bindinput="updateGroup" /></view>
-                    </view>
-                    <view wx:for="{{group.options}}" wx:for-item="option" wx:for-index="optionIndex" class="option-row">
-                        <input class="field option-label" placeholder="选项" maxlength="40" value="{{option.label}}" data-group="{{groupIndex}}" data-option="{{optionIndex}}" data-field="label" bindinput="updateOption" />
-                        <input class="field option-price" type="digit" placeholder="加价（元）" value="{{option.deltaYuan}}" data-group="{{groupIndex}}" data-option="{{optionIndex}}" data-field="deltaYuan" bindinput="updateOption" />
-                        <button size="mini" class="btn-plain merchant-button compact merchant-danger" data-group="{{groupIndex}}" data-option="{{optionIndex}}" bindtap="removeOption">移除</button>
-                    </view>
-                    <button size="mini" class="btn-plain merchant-button compact" data-group="{{groupIndex}}" bindtap="addOption">加选项</button>
+                    <text class="field-label field-gap">手动顺序（数字越小越靠前）</text>
+                    <input class="field" type="number" value="{{form.sort}}" data-field="sort" bindinput="onField" disabled="{{saving || uploading}}" aria-label="手动顺序，数字越小越靠前" />
                 </view>
             </block>
             <block wx:else>
                 <text class="field-label field-gap">分类内菜品顺序</text>
-                <picker range="{{sortNames}}" value="{{sortIndex}}" bindchange="onSort"><view class="field picker-field">{{sortNames[sortIndex]}} ▾</view></picker>
+                <picker range="{{sortNames}}" value="{{sortIndex}}" bindchange="onSort" disabled="{{saving || uploading}}" aria-label="分类内菜品顺序"><view class="field picker-field"><text>{{sortNames[sortIndex]}}</text><ui-icon name="chevron-down" tone="muted" /></view></picker>
+                <text class="field-label field-gap">手动顺序（数字越小越靠前）</text>
+                <input class="field" type="number" value="{{form.sort}}" data-field="sort" bindinput="onField" disabled="{{saving || uploading}}" aria-label="手动顺序，数字越小越靠前" />
             </block>
-            <text class="field-label field-gap">手动顺序（数字越小越靠前）</text>
-            <input class="field" type="number" value="{{form.sort}}" data-field="sort" bindinput="onField" />
-            <view class="row-between switch-row"><text class="field-label">在顾客菜单显示</text>
-                <switch checked="{{form.enabled}}" color="#ad244e" data-field="enabled" bindchange="onField" /></view>
         </scroll-view>
         <text wx:if="{{formError}}" class="merchant-notice" aria-role="alert">{{formError}}</text>
         <button class="btn-primary merchant-button sheet-submit" loading="{{saving}}" disabled="{{saving || uploading}}" bindtap="saveItem">{{saving ? '保存中…' : '保存'}}</button>
+    </view>
+
+    <view wx:if="{{showBatch}}" class="merchant-scrim" bindtap="closeBatch" catchtouchmove="stopScroll"></view>
+    <view wx:if="{{showBatch}}" class="merchant-sheet batch-sheet">
+        <view class="merchant-sheet-head">
+            <text class="merchant-section-title">{{batchPickingId ? '选择对应菜品' : '批量配图'}}</text>
+            <button class="merchant-close ui-icon-button" aria-label="{{batchPickingId ? '返回批量配图' : '关闭批量配图'}}" disabled="{{batchBusy || batchChoosing}}" bindtap="closeBatch"><ui-icon name="{{batchPickingId ? 'arrow-left' : 'close'}}" /></button>
+        </view>
+        <block wx:if="{{batchPickingId}}">
+            <view class="batch-search-row">
+                <image class="batch-choice-photo" src="{{batchPickingPath}}" mode="aspectFill" aria-hidden="{{true}}" />
+                <input class="field" placeholder="搜索菜名、别名或分类" aria-label="搜索对应菜品" value="{{batchQuery}}" bindinput="onBatchDishSearch" confirm-type="search" />
+            </view>
+            <scroll-view scroll-y class="merchant-sheet-scroll batch-choices">
+                <text wx:if="{{!batchChoices.length}}" class="merchant-meta">没有匹配的可选菜品</text>
+                <button wx:for="{{batchChoices}}" wx:key="_id" class="btn-plain merchant-button batch-dish-choice" data-id="{{item._id}}" bindtap="assignBatchDish">
+                    <text class="batch-choice-name">{{item.name}}</text><text class="merchant-meta">{{item.categoryName}}</text>
+                </button>
+                <button wx:if="{{batchHasMore}}" class="btn-ghost merchant-button batch-more" bindtap="showMoreBatchDishes">加载更多菜品</button>
+            </scroll-view>
+        </block>
+        <block wx:else>
+            <text wx:if="{{!batchRows.length}}" class="merchant-meta">一次最多选 9 张照片，逐张对应菜品后上传。</text>
+            <scroll-view wx:if="{{batchRows.length}}" scroll-y class="merchant-sheet-scroll">
+                <view wx:for="{{batchRows}}" wx:key="id" class="batch-row">
+                    <image class="list-img" src="{{item.tempFilePath}}" mode="aspectFill" lazy-load="{{true}}" aria-label="第 {{index + 1}} 张待配菜图" />
+                    <view class="batch-row-main">
+                        <text class="list-name">{{item.dishName || '还未选择菜品'}}</text>
+                        <text wx:if="{{item.status === 'saved'}}" class="batch-row-status merchant-meta batch-success">已上传</text>
+                        <text wx:elif="{{item.status === 'uploading'}}" class="batch-row-status merchant-meta">正在上传…</text>
+                        <text wx:elif="{{item.error}}" class="batch-row-status merchant-meta merchant-danger">{{item.error}}</text>
+                        <text wx:elif="{{item.replacesImage}}" class="batch-row-status merchant-meta">将替换现有菜图</text>
+                        <view wx:if="{{item.status !== 'saved'}}" class="batch-row-actions">
+                            <button class="btn-ghost merchant-button batch-action" disabled="{{batchBusy || batchChoosing}}" data-id="{{item.id}}" bindtap="openBatchDishPicker">{{item.dishId ? '重新选择' : '选择对应菜品'}}</button>
+                            <button class="ui-icon-button" disabled="{{batchBusy || batchChoosing}}" data-id="{{item.id}}" bindtap="removeBatchPhoto" aria-label="移除第 {{index + 1}} 张照片"><ui-icon name="trash" tone="muted" /></button>
+                        </view>
+                    </view>
+                </view>
+            </scroll-view>
+            <text wx:if="{{batchError}}" class="merchant-notice" aria-role="alert">{{batchError}}</text>
+            <text wx:elif="{{batchBusy}}" class="merchant-meta" aria-role="status">正在上传，已完成 {{batchSaved}} / {{batchRows.length}} 张</text>
+            <text wx:elif="{{batchSaved || batchFailed}}" class="merchant-meta" aria-role="status">已上传 {{batchSaved}} 张{{batchFailed ? '，' + batchFailed + ' 张失败' : ''}}</text>
+            <text wx:if="{{batchUnmapped && !batchBusy}}" class="merchant-meta">还有 {{batchUnmapped}} 张需要选择对应菜品</text>
+            <view class="batch-footer">
+                <button wx:if="{{batchRows.length < 9 && (!batchRows.length || batchSaved !== batchRows.length)}}" class="{{batchRows.length ? 'btn-ghost' : 'btn-primary'}} merchant-button" loading="{{batchChoosing}}" disabled="{{batchChoosing || batchBusy}}" bindtap="chooseBatchPhotos">{{batchRows.length ? '继续选照片' : '从相册选照片'}}</button>
+                <button wx:if="{{batchRows.length && batchRows.length === batchSaved && !batchBusy}}" class="btn-primary merchant-button" bindtap="closeBatch">完成</button>
+                <button wx:elif="{{batchRows.length}}" class="btn-primary merchant-button" loading="{{batchBusy}}" disabled="{{batchBusy || batchChoosing || !!batchUnmapped || !batchPending}}" bindtap="uploadBatch">{{batchBusy ? '上传中…' : batchFailed && batchPending === batchFailed ? '重试失败照片' : '上传菜图'}}</button>
+            </view>
+        </block>
     </view>
 </view>

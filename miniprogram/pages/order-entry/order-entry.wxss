@@ -1,0 +1,27 @@
+.entry {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    min-height: auto;
+    padding: 72rpx var(--page-gutter) 40rpx;
+    text-align: center;
+}
+
+.entry-badge {
+    --icon-size: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 116rpx;
+    height: 116rpx;
+    margin-bottom: 26rpx;
+    border-radius: 28rpx;
+    background: var(--accent-soft);
+}
+
+.entry-title { font-size: 48rpx; font-weight: 760; line-height: 1.2; overflow-wrap: anywhere; }
+.entry-description { max-width: 540rpx; margin-top: 12rpx; color: var(--muted); font-size: 28rpx; overflow-wrap: anywhere; }
+.entry-persons { display: flex; align-items: center; gap: 8rpx; --icon-size: 16px; }
+.entry-dish { padding: 8rpx 14rpx; border-radius: var(--radius-control); background: var(--surface-muted); }
+.entry-action { gap: 10rpx; width: 100%; max-width: 300px; min-height: 48px; margin: 32rpx 0 0; padding: 0 26rpx; }
+.entry-switch { width: auto; min-height: 44px; margin-top: 12rpx; background: transparent; color: var(--muted); }

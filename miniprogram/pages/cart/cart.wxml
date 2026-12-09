@@ -1,82 +1,124 @@
-<view class="cart-page {{open && cartCount ? 'cart-has-footer' : ''}}">
-    <view wx:if="{{loading}}" class="card cart-state" aria-role="status">
-        <text class="title">正在同步购物车</text>
-    </view>
-
-    <view wx:elif="{{connectionError && !billId}}" class="card cart-state">
-        <text class="title">暂时无法同步购物车</text>
-        <text class="muted">{{connectionError}}</text>
-        <button class="btn-primary" bindtap="retry" loading="{{retrying}}" disabled="{{retrying}}">重新连接</button>
-    </view>
-
-    <view wx:elif="{{!billId}}" class="card cart-state">
-        <text class="title">还没有打开桌账</text>
-        <text class="muted">扫描桌上的点餐码即可加入同桌</text>
-        <button class="btn-primary" bindtap="scanAgain">扫码点餐</button>
-    </view>
-
-    <view wx:elif="{{!open}}" class="card cart-state">
-        <text class="title">{{tableName}}{{statusText}}</text>
-        <text class="muted">可以回看本桌已发送的菜品</text>
-        <button class="btn-ghost" bindtap="goOrders">查看桌账</button>
-    </view>
-
-    <block wx:else>
-        <view class="cart-heading">
-            <view>
-                <view class="cart-title">待发菜品</view>
-                <view class="muted">{{tableName}} · {{persons}} 位</view>
+<view class="confirm-page {{sendUncertain || (!sendConfirmed && open && cartCount) ? 'with-confirm-footer' : ''}}">
+    <view aria-hidden="{{showAmounts}}">
+        <view wx:if="{{sendConfirmed}}" class="confirm-state" aria-role="status">
+            <view class="confirm-state-icon"><ui-icon name="check" tone="accent" /></view>
+            <text class="title">菜品已提交</text>
+            <text wx:if="{{actionError}}" class="muted">{{actionError}}</text>
+            <button size="mini" class="confirm-button secondary ui-icon-label" bindtap="goOrders"><ui-icon name="receipt" tone="accent" />订单</button>
+        </view>
+        <view wx:elif="{{sendUncertain}}" class="confirm-state" aria-role="status">
+            <view class="confirm-state-icon"><ui-icon name="clock" tone="accent" /></view>
+            <text class="title">提交待确认</text>
+            <button size="mini" class="confirm-button secondary ui-icon-label" bindtap="goOrders" disabled="{{sending}}"><ui-icon name="receipt" tone="accent" />查看订单</button>
+        </view>
+        <view wx:elif="{{loading}}" class="confirm-state" aria-role="status">
+            <ui-icon class="ui-busy-icon" name="refresh" tone="muted" /><text class="title">同步菜品</text>
+        </view>
+        <view wx:elif="{{connectionError && !billId}}" class="confirm-state">
+            <view class="confirm-state-icon"><ui-icon name="warning" tone="accent" /></view>
+            <text class="title">同步失败</text>
+            <text class="muted">{{connectionError}}</text>
+            <button size="mini" class="confirm-button secondary" bindtap="retry" loading="{{retrying}}" disabled="{{retrying || showAmounts}}">重试同步</button>
+        </view>
+        <view wx:elif="{{!billId}}" class="confirm-state">
+            <view class="confirm-state-icon"><ui-icon name="scan" tone="accent" /></view>
+            <text class="title">还没选桌</text>
+            <button size="mini" class="confirm-button secondary ui-icon-label" bindtap="scanAgain"><ui-icon name="scan" tone="accent" />扫码点餐</button>
+        </view>
+        <view wx:elif="{{!open}}" class="confirm-state">
+            <text class="title">{{tableName}} · {{statusText}}</text>
+            <button size="mini" class="confirm-button secondary ui-icon-label" bindtap="goOrders"><ui-icon name="receipt" tone="accent" />查看订单</button>
+        </view>
+        <block wx:else>
+            <view class="confirm-heading">
+                <view class="confirm-heading-table"><ui-icon name="table" tone="accent" /><text class="confirm-table">{{tableName}}</text></view>
+                <text class="muted">{{hasUnavailable ? '已选 ' + cartCount + ' 份 · 可提交 ' + availableQuantity + ' 份' : '待提交 ' + cartCount + ' 份'}}</text>
             </view>
-            <button size="mini" class="btn-ghost cart-quiet-button" bindtap="goOrders">查看桌账</button>
-        </view>
-
-        <view wx:if="{{connectionError}}" class="cart-notice">
-            <text>购物车同步暂停，当前显示上次的菜品</text>
-            <button size="mini" class="btn-plain cart-quiet-button" bindtap="retry" loading="{{retrying}}" disabled="{{retrying}}">重试</button>
-        </view>
-        <view wx:if="{{review || (actionError && !connectionError)}}" class="cart-notice" aria-role="alert">{{review || actionError}}</view>
-
-        <view wx:if="{{cart.length}}" class="card cart-list">
-            <view wx:for="{{cart}}" wx:key="key" class="cart-line">
-                <image wx:if="{{item.displayImage}}" class="cart-thumb" mode="aspectFill" src="{{item.displayImage}}" lazy-load aria-hidden="{{true}}" />
-                <view class="cart-line-info">
-                    <text class="cart-line-name">{{item.name}}</text>
-                    <text wx:if="{{item.specLabel}}" class="muted">{{item.specLabel}}</text>
-                    <view class="cart-line-actions">
-                        <view class="cart-line-amount">
-                            <text class="cart-line-price">{{item.subtotalText}}</text>
-                            <text wx:if="{{pendingLines[item.key]}}" class="muted">更新中</text>
-                        </view>
-                        <view class="stepper">
-                            <button class="step-btn" data-key="{{item.key}}" data-delta="-1" bindtap="changeCart" disabled="{{sending || connectionError || queueFull}}" aria-label="{{'减少一份' + item.name}}">−</button>
-                            <text class="step-value">{{item.qty}}</text>
-                            <button class="step-btn" data-key="{{item.key}}" data-delta="1" bindtap="changeCart" disabled="{{sending || connectionError || queueFull}}" aria-label="{{'增加一份' + item.name}}">+</button>
-                        </view>
-                        <button wx:if="{{item.qty > 1}}" size="mini" class="delete-link" data-key="{{item.key}}" data-remove="{{true}}" bindtap="changeCart" disabled="{{sending || connectionError || queueFull}}" aria-label="{{'移除全部' + item.name}}">移除</button>
-                    </view>
+            <view wx:if="{{connectionError}}" class="confirm-notice" aria-role="status">
+                <view class="confirm-notice-copy"><ui-icon name="warning" tone="accent" /><text class="confirm-notice-title">同步暂停</text></view>
+                <button size="mini" class="confirm-notice-action" bindtap="retry" disabled="{{retrying || showAmounts}}">{{retrying ? '同步中' : '重试同步'}}</button>
+            </view>
+            <view wx:elif="{{hasUnavailable}}" class="confirm-notice" aria-role="status">
+                <view class="confirm-notice-copy"><ui-icon name="warning" tone="accent" /><text>有菜品不可点</text></view>
+                <button size="mini" class="confirm-notice-action" bindtap="refreshAvailability"
+                        disabled="{{refreshingAvailability || retrying || showAmounts}}">{{refreshingAvailability ? '正在刷新' : '刷新库存'}}</button>
+            </view>
+            <view wx:if="{{reviewRequired}}" class="confirm-unavailable" aria-role="alert">
+                <view class="confirm-notice-copy confirm-notice-title"><ui-icon name="info" tone="accent" /><text>请核对菜品变动</text></view>
+                <text wx:if="{{review && !reviewChanges.length}}">{{review}}</text>
+                <view class="confirm-removed-row" wx:for="{{reviewChanges}}" wx:key="key">
+                    <text>{{item.name}}</text>
+                    <text>{{item.detail}}</text>
                 </view>
             </view>
-        </view>
-
-        <view wx:else class="card cart-state {{sent ? 'cart-success' : ''}}">
-            <text class="title">{{sent ? '菜品已发送' : '购物车还是空的'}}</text>
-            <text class="muted">{{sent ? '接单进度可在桌账中查看' : '你和同桌朋友添加的菜品都会显示在这里'}}</text>
-            <button class="btn-primary" bindtap="goMenu">继续点菜</button>
-        </view>
-
-        <view wx:if="{{events.length}}" class="card cart-events">
-            <text class="title">同桌动态</text>
-            <view wx:for="{{events}}" wx:key="_id" class="cart-event">
-                <text>{{item.text}}</text><text class="muted">{{item.timeText}}</text>
+            <view wx:if="{{actionError && !connectionError}}" class="confirm-notice" aria-role="alert">{{actionError}}</view>
+            <view wx:if="{{cart.length}}" class="confirm-list">
+                <view wx:for="{{cart}}" wx:key="key" class="confirm-item">
+                    <view class="confirm-row">
+                        <image wx:if="{{item.displayImage && failedPhotos[item.key] !== item.displayImage}}" class="confirm-photo"
+                               mode="aspectFill" src="{{item.displayImage}}" data-key="{{item.key}}" data-photo="{{item.displayImage}}"
+                               binderror="onDishPhotoError" lazy-load aria-hidden="true" />
+                        <view class="confirm-info">
+                            <view class="confirm-name">{{item.name}}</view>
+                            <view wx:if="{{item.specLabel}}" class="muted">{{item.specLabel}}</view>
+                            <view class="confirm-unit">{{item.priceText}}/份</view>
+                            <view wx:if="{{pendingLines[item.key]}}" class="confirm-line-sync" aria-role="status" aria-label="同步中">
+                                <ui-icon name="refresh" tone="muted" class="ui-busy-icon" />
+                            </view>
+                        </view>
+                        <button wx:if="{{item.soldOut}}" size="mini" class="ui-icon-button confirm-remove" data-key="{{item.key}}" data-remove="{{true}}" bindtap="changeCart" disabled="{{showAmounts || sending || confirming || connectionError || queueFull}}" aria-label="{{'移除' + item.name + ' ' + item.specLabel}}"><ui-icon name="trash" tone="accent" /></button>
+                        <view wx:else class="confirm-quantity">
+                            <view class="confirm-stepper">
+                                <button size="mini" class="confirm-step" data-key="{{item.key}}" data-delta="-1" bindtap="changeCart" disabled="{{showAmounts || sending || confirming || connectionError || queueFull}}" aria-label="{{'减少一份' + item.name + ' ' + item.specLabel}}"><ui-icon name="minus" tone="accent" /></button>
+                                <text class="confirm-value">{{item.qty}}</text>
+                                <button size="mini" class="confirm-step" data-key="{{item.key}}" data-delta="1" bindtap="changeCart" disabled="{{showAmounts || sending || confirming || connectionError || queueFull || item.maxQuantity}}" aria-label="{{'增加一份' + item.name + ' ' + item.specLabel}}"><ui-icon name="plus" tone="accent" /></button>
+                            </view>
+                            <button wx:if="{{item.qty > 1}}" size="mini" class="ui-icon-button confirm-remove" data-key="{{item.key}}" data-remove="{{true}}" bindtap="changeCart" disabled="{{showAmounts || sending || confirming || connectionError || queueFull}}" aria-label="{{'移除全部' + item.name + ' ' + item.specLabel}}"><ui-icon name="trash" tone="muted" /></button>
+                        </view>
+                    </view>
+                    <view wx:if="{{item.soldOut}}" class="confirm-line-note" aria-role="status">{{item.availabilityText}}，移除后提交</view>
+                    <view wx:elif="{{item.previousPriceText}}" class="confirm-line-note" aria-role="status">单价 {{item.previousPriceText}} → {{item.priceText}}</view>
+                </view>
             </view>
-        </view>
-    </block>
+            <view wx:else class="confirm-state confirm-empty">
+                <view class="confirm-state-icon"><ui-icon name="bowl" tone="accent" /></view>
+                <text class="title">还没选菜</text>
+                <button wx:if="{{reviewRequired}}" size="mini" class="confirm-button secondary" bindtap="goOrders">查看订单</button>
+                <button size="mini" class="confirm-button secondary" bindtap="goMenu">返回点菜</button>
+            </view>
+        </block>
+    </view>
 
-    <view wx:if="{{open && cartCount}}" class="cart-footer">
-        <view class="cart-amount">
-            <text class="muted">待发 {{cartCount}} 份</text>
-            <text class="price">{{cartTotalText}}</text>
+    <view wx:if="{{showAmounts}}" class="confirm-scrim" bindtap="closeAmounts" catchtouchmove="stopTouch" aria-hidden="{{true}}" />
+    <view wx:if="{{sendUncertain || (!sendConfirmed && open && cartCount)}}" class="confirm-footer">
+        <view wx:if="{{showAmounts}}" class="confirm-detail-sheet" aria-role="region" aria-label="本次费用明细">
+            <view class="confirm-detail-header" catchtouchmove="stopTouch">
+                <text class="confirm-detail-title">费用明细</text>
+                <button size="mini" class="ui-icon-button confirm-detail-close" bindtap="closeAmounts" aria-label="关闭费用明细"><ui-icon name="close" tone="muted" /></button>
+            </view>
+            <scroll-view wx:if="{{availableCount}}" class="confirm-detail-scroll {{availableCount > 4 ? 'is-long' : ''}}" scroll-y="{{true}}">
+                <block wx:for="{{cart}}" wx:key="key">
+                    <view wx:if="{{!item.soldOut}}" class="confirm-detail-row">
+                        <view class="confirm-info">
+                            <view class="confirm-name">{{item.name}}{{item.specLabel ? ' · ' + item.specLabel : ''}}</view>
+                            <view class="muted">{{item.priceText}}/份 × {{item.qty}}</view>
+                        </view>
+                        <text class="confirm-line-total">{{item.subtotalText}}</text>
+                    </view>
+                </block>
+            </scroll-view>
+            <view wx:else class="confirm-detail-empty muted">暂无可提交菜品</view>
         </view>
-        <button class="btn-primary cart-send" bindtap="send" disabled="{{sending || updating || connectionError}}" loading="{{sending}}">{{sending ? '正在发送' : updating ? '正在更新' : review ? '确认并发送' : '发送给店员'}}</button>
+        <view class="confirm-toolbar">
+            <ui-icon wx:if="{{sendUncertain}}" name="clock" tone="muted" />
+            <button wx:else size="mini" class="confirm-amount" bindtap="toggleAmounts" aria-expanded="{{showAmounts}}"
+                    aria-label="{{(showAmounts ? '收起费用明细 ' : '查看本次提交费用明细 ') + cartTotalText}}">
+                <text class="muted">{{hasUnavailable ? '可提交小计' : '本次小计'}}</text>
+                <view class="confirm-amount-value"><text>{{cartTotalText}}</text><ui-icon name="{{showAmounts ? 'chevron-down' : 'chevron-up'}}" tone="accent" /></view>
+            </button>
+            <button size="mini" class="confirm-button primary confirm-submit" bindtap="send"
+                    disabled="{{sending || confirming || (!sendUncertain && (updating || connectionError || hasUnavailable))}}"
+                    loading="{{sending}}">{{sending ? '提交中' : (sendUncertain ? '重试原提交' : '确认提交')}}</button>
+        </view>
     </view>
 </view>

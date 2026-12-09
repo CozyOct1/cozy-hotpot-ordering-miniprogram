@@ -1,33 +1,39 @@
 <view class="page team-page">
-    <view class="merchant-heading"><text class="merchant-heading-title">门店员工</text></view>
-    <view wx:if="{{loading}}" class="merchant-panel merchant-state" aria-role="status">正在加载员工…</view>
+    <view wx:if="{{loading}}" class="merchant-panel merchant-state" aria-role="status">正在加载成员…</view>
     <view wx:elif="{{errorText}}" class="merchant-panel merchant-state" aria-role="alert">
-        <text class="merchant-state-title">员工列表加载失败</text><text>{{errorText}}</text>
-        <button size="mini" class="btn-ghost merchant-button compact" bindtap="loadTeam">重新加载</button>
+        <text class="merchant-state-title">成员列表加载失败</text><text>{{errorText}}</text>
+        <button class="btn-ghost merchant-button ui-icon-label" bindtap="loadTeam"><ui-icon name="refresh" tone="accent" /><text>重试</text></button>
     </view>
     <block wx:else>
         <view class="merchant-panel invite-panel">
-            <text class="merchant-section-title">邀请店员</text>
-            <text wx:if="{{!code}}" class="merchant-meta">店员在自己的微信上输入邀请码加入门店。</text>
-            <view wx:if="{{code}}" class="invite-card">
-                <text class="invite-code" user-select="{{true}}">{{code}}</text>
-                <text class="merchant-meta">一次有效 · {{expiresText}} 到期</text>
-            </view>
+            <view class="team-section-heading"><ui-icon name="users" tone="accent" /><text class="merchant-section-title">邀请店员</text></view>
+            <text class="merchant-meta">生成卡片后发给店员。每张卡片 24 小时内有效，限用一次。</text>
             <text wx:if="{{inviteError}}" class="merchant-notice" aria-role="alert">{{inviteError}}</text>
-            <view class="team-actions">
-                <button wx:if="{{code}}" class="btn-primary merchant-button" bindtap="copyInvite">复制邀请码</button>
-                <button class="merchant-button {{code ? 'btn-ghost' : 'btn-primary'}}" disabled="{{generating}}" loading="{{generating}}" bindtap="createInvite">{{code ? '生成新码' : '生成邀请码'}}</button>
+            <button class="merchant-button invite-create ui-icon-label {{invites.length ? 'btn-ghost' : 'btn-primary'}}" disabled="{{generating || !!cancellingId}}" loading="{{generating}}" bindtap="createInvite">
+                <ui-icon wx:if="{{!generating}}" name="plus" tone="{{invites.length ? 'accent' : 'light'}}" /><text>生成邀请卡片</text>
+            </button>
+            <view wx:for="{{invites}}" wx:key="inviteId" class="invite-card">
+                <view class="invite-card-info">
+                    <text class="invite-card-title">{{item.canShare ? '邀请卡片已就绪' : '未使用的邀请'}}</text>
+                    <text class="merchant-meta">{{item.expiresText}} 到期</text>
+                    <text wx:if="{{!item.canShare}}" class="merchant-meta">请在生成卡片的设备发送</text>
+                </view>
+                <view class="team-actions">
+                    <button wx:if="{{item.canShare}}" id="share-staff-invite-{{item.inviteId}}" data-invite="{{item.inviteId}}" class="btn-primary merchant-button ui-icon-label" open-type="share" aria-label="发给店员" disabled="{{generating || !!cancellingId}}"><ui-icon name="share" tone="light" /><text>发给店员</text></button>
+                    <button class="btn-plain merchant-button invite-cancel" data-invite="{{item.inviteId}}" aria-label="取消{{item.expiresText}}到期的邀请" disabled="{{generating || !!cancellingId}}" loading="{{cancellingId === item.inviteId}}" bindtap="cancelInvite">取消</button>
+                </view>
             </view>
         </view>
         <view class="merchant-section"><text class="merchant-section-title">成员</text><text class="merchant-meta">{{members.length}} 人</text></view>
+        <text wx:if="{{memberError}}" class="merchant-notice" aria-role="alert">{{memberError}}</text>
         <view wx:if="{{members.length}}" class="merchant-panel member-list">
             <view wx:for="{{members}}" wx:key="memberId" class="member">
+                <view class="member-symbol {{item.role === 'owner' ? 'member-owner' : ''}}"><ui-icon name="{{item.role === 'owner' ? 'store' : 'user'}}" tone="{{item.role === 'owner' ? 'accent' : 'muted'}}" /></view>
                 <view class="member-info">
                     <text class="member-name">{{item.name}}</text>
-                    <text class="merchant-meta">{{item.role === 'owner' ? '店主 · 管理门店及处理订单' : '店员 · 处理订单'}}</text>
+                    <text class="merchant-meta">{{item.isPrimaryOwner ? '店主 · 主账号' : item.role === 'owner' ? '共同店主' : '店员'}}</text>
                 </view>
-                <button size="mini" wx:if="{{item.role === 'staff'}}" class="btn-plain merchant-button compact merchant-danger" disabled="{{!!revokingId}}"
-                    loading="{{revokingId === item.memberId}}" data-id="{{item.memberId}}" data-name="{{item.name}}" bindtap="revoke">撤销权限</button>
+                <button wx:if="{{item.role === 'staff' || (isPrimaryOwner && !item.isPrimaryOwner)}}" id="member-role-{{item.memberId}}" class="btn-ghost merchant-button member-permissions" aria-label="管理{{item.name}}的权限" disabled="{{!!changingRoleId || !!revokingId}}" loading="{{changingRoleId === item.memberId || revokingId === item.memberId}}" data-id="{{item.memberId}}" bindtap="openMemberActions">管理权限</button>
             </view>
         </view>
         <view wx:else class="merchant-panel merchant-state">还没有门店成员。</view>

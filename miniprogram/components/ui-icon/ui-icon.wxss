@@ -1,0 +1,16 @@
+.ui-glyph {
+    position: relative;
+    display: block;
+    flex: none;
+    overflow: hidden;
+    width: var(--icon-size, 20px);
+    height: var(--icon-size, 20px);
+    pointer-events: none;
+}
+
+.ui-glyph-atlas {
+    position: absolute;
+    display: block;
+    width: 700%;
+    height: 600%;
+}

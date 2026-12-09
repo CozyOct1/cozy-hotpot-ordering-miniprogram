@@ -7,11 +7,15 @@ const POLL_MS = 3000;
 const BACKOFF_MS = 6500;
 const EMPTY_CONTEXT = { tableCode: '', billId: '' };
 const STATUS_TEXT = { open: '用餐中', settled: '已结算', void: '已作废' };
-const BATCH_STATUS = { pending: '待接单', accepted: '已接单', cancelled: '已取消' };
+const BATCH_STATUS = { pending: '待接单', accepted: '已接单', completed: '已完成', cancelled: '已取消' };
 const BATCH_NAMES = { opening: '开桌锅底', staff: '店员代点', customer: '顾客发菜' };
 const REPLAYABLE_WRITES = new Set(['bill.open', 'bill.cart', 'bill.send']);
+const billWrites = new Map();
 
 let savedContext;
+let pendingOrdersContext;
+let pendingMenuDish;
+let scanSequence = 0;
 let requestSequence = 0;
 
 function readContext() {
@@ -32,9 +36,11 @@ function routeContext(options, allowFreshScan) {
     const explicitTable = fmt.parseTableFromOptions(options);
     const explicitBill = typeof (options || {}).billId === 'string' ? options.billId : '';
     const current = readContext();
+    if (allowFreshScan && !explicitTable && fmt.hasTableOptions(options)) {
+        return { ...EMPTY_CONTEXT, invalidScan: true };
+    }
     if (allowFreshScan && explicitTable && !explicitBill) {
-        remember(explicitTable, '');
-        return { tableCode: explicitTable, billId: '' };
+        return { tableCode: explicitTable, billId: '', scan: ++scanSequence };
     }
     if (explicitTable && explicitBill) return { tableCode: explicitTable, billId: explicitBill };
     const tableCode = explicitTable || current.tableCode || state.get().tableCode;
@@ -46,8 +52,46 @@ function requestId() {
     return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}_${requestSequence.toString(36)}`;
 }
 
-function route(page, tableCode, billId) {
-    return `/pages/${page}/${page}?table=${encodeURIComponent(tableCode)}&billId=${encodeURIComponent(billId)}`;
+function route(page, tableCode, billId, dishId) {
+    const url = `/pages/${page}/${page}?table=${encodeURIComponent(tableCode)}&billId=${encodeURIComponent(billId)}`;
+    return dishId ? `${url}&dish=${encodeURIComponent(dishId)}` : url;
+}
+
+function openMenu(dish) {
+    const intent = { dish: dish || null };
+    pendingMenuDish = intent;
+    wx.switchTab({
+        url: '/pages/order-entry/order-entry',
+        fail() {
+            if (pendingMenuDish === intent) pendingMenuDish = null;
+            toast('暂时无法打开点餐，请重试');
+        },
+    });
+}
+
+function takeMenuIntent() {
+    const intent = pendingMenuDish;
+    pendingMenuDish = null;
+    return intent;
+}
+
+function openOrders(tableCode, billId, onFailure, batchId) {
+    const context = tableCode && billId ? { tableCode, billId, ...(batchId ? { batchId } : {}) } : null;
+    pendingOrdersContext = context;
+    wx.switchTab({
+        url: '/pages/orders/orders',
+        fail() {
+            if (pendingOrdersContext === context) pendingOrdersContext = null;
+            if (onFailure) onFailure();
+            else toast('暂时无法打开订单，请重试');
+        },
+    });
+}
+
+function ordersContext() {
+    const context = pendingOrdersContext;
+    pendingOrdersContext = null;
+    return context;
 }
 
 function lineView(line) {
@@ -95,13 +139,17 @@ function billView(table, bill, tableCode) {
         fees: (current.fees || []).map(lineView),
         pots: (current.pots || []).map(lineView),
         events,
-        batches: (current.batches || []).slice().reverse().map((batch) => ({
-            ...batch,
-            name: batch.purpose === 'pot' && batch.kind === 'staff' ? '锅底调整' : (BATCH_NAMES[batch.kind] || '发菜'),
-            statusText: BATCH_STATUS[batch.status] || batch.status,
-            timeText: batch.createdAt ? fmt.timeText(batch.createdAt).slice(11) : '',
-            items: (batch.items || []).map(lineView),
-        })),
+        batches: (current.batches || []).slice().reverse().map((batch) => {
+            const isCustom = batch.kind === 'staff' && batch.purpose === 'custom';
+            const staffPot = batch.kind === 'staff' && batch.purpose === 'pot';
+            return {
+                ...batch, isCustom,
+                name: isCustom ? '商家添加' : (staffPot ? '锅底调整' : (BATCH_NAMES[batch.kind] || '发菜')),
+                statusText: isCustom && batch.status === 'accepted' ? '已入账' : (BATCH_STATUS[batch.status] || batch.status),
+                timeText: batch.createdAt ? fmt.timeText(batch.createdAt).slice(11) : '',
+                items: (batch.items || []).map(lineView),
+            };
+        }),
     };
 }
 
@@ -135,6 +183,7 @@ function sameSnapshot(previous, current) {
 
 function connect(page, context) {
     const tableCode = context.tableCode || '';
+    let scan = context.scan;
     let billId = context.billId || '';
     let revision = -1;
     let foreground = false;
@@ -148,11 +197,21 @@ function connect(page, context) {
     let failures = 0;
     let response;
 
-    function publish(data, isMutation) {
+    function publish(data, action, payload) {
         if (destroyed || !data) return false;
         const bill = data.bill;
         if (billId && (!bill || bill._id !== billId)) return false;
         if (bill && Number(bill.revision) < revision) return false;
+        if (scan) {
+            if (scan !== scanSequence) return false;
+            if (!data.table || data.table.code !== tableCode || data.table.enabled === false) {
+                failures += 1;
+                page.onBillError('这张桌台不可用，请核对桌贴');
+                return false;
+            }
+            remember(tableCode, bill ? bill._id : '');
+            scan = undefined;
+        }
         if (bill) {
             billId = bill._id;
             revision = Number(bill.revision) || 0;
@@ -172,8 +231,8 @@ function connect(page, context) {
         response = { ...previous, ...data };
         if (data.review === undefined) delete response.review;
         if (data.openingPots === undefined) delete response.openingPots;
-        if (isMutation || recovering || !sameSnapshot(previous, response)) {
-            page.onBillView(response, { isMutation });
+        if (action || recovering || !sameSnapshot(previous, response)) {
+            page.onBillView(response, action ? { isMutation: true, action, payload } : { isMutation: false });
         }
         return true;
     }
@@ -192,7 +251,7 @@ function connect(page, context) {
                 page.onBillError(failureText(result.error), result.error);
                 return;
             }
-            publish(result.data, false);
+            publish(result.data);
         })();
         inFlight = read;
         try { await read.promise; } finally {
@@ -215,35 +274,42 @@ function connect(page, context) {
         timer = scheduled;
     }
 
-    function write(action, payload = {}) {
+    function write(action, payload = {}, { replay = false } = {}) {
+        const replaySend = replay && action === 'bill.send' && Boolean(payload.requestId && billId);
         if (destroyed) return Promise.resolve({ error: { message: '当前页面已关闭' } });
-        if (closed) return Promise.resolve({ error: { message: '当前桌账已结束，请重新扫码' } });
+        if (closed && !replaySend) return Promise.resolve({ error: { message: '当前桌账已结束，请重新扫码' } });
         const oldBillId = billId;
         const args = { ...payload, tableCode, requestId: payload.requestId || requestId() };
         if (oldBillId) args.billId = oldBillId;
+        const keepQueued = action === 'bill.cart' && Boolean(oldBillId);
+        const queueKey = oldBillId && (action === 'bill.cart' || action === 'bill.send') ? oldBillId : '';
         // 无桌账编号的首次读取可能会加入同桌，完成后再确认开桌。
         const joining = !oldBillId && inFlight && inFlight.promise;
         readEpoch += 1;
         cancelPoll();
         pending += 1;
         let hasSnapshot = false;
-        const next = writes.then(async () => {
-            if (destroyed) return { error: { message: '当前页面已关闭' } };
+        const previous = (queueKey && billWrites.get(queueKey)) || writes;
+        const next = previous.then(async () => {
+            if (destroyed && !keepQueued) return { error: { message: '当前页面已关闭' } };
             if (joining) await joining;
-            if (destroyed) return { error: { message: '当前页面已关闭' } };
-            if (closed) return { error: { message: '当前桌账已结束，请重新扫码' } };
+            if (destroyed && !keepQueued) return { error: { message: '当前页面已关闭' } };
+            if (closed && !replaySend) return { error: { message: '当前桌账已结束，请重新扫码' } };
             let result = await call(action, args);
-            if (isNetworkError(result) && !destroyed && REPLAYABLE_WRITES.has(action)) {
+            if (isNetworkError(result) && (!destroyed || keepQueued) && REPLAYABLE_WRITES.has(action)) {
                 result = await call(action, args);
             }
             if (isNetworkError(result)) failures = Math.max(failures, 1);
-            if (!result.error) hasSnapshot = publish(result.data, true);
+            if (!result.error) hasSnapshot = publish(result.data, action, payload);
             return result;
         });
-        writes = next.catch(() => null).finally(() => {
+        const queued = next.catch(() => null).finally(() => {
+            if (queueKey && billWrites.get(queueKey) === queued) billWrites.delete(queueKey);
             pending -= 1;
             if (!pending) schedule(hasSnapshot ? POLL_MS : 0);
         });
+        writes = queued;
+        if (queueKey) billWrites.set(queueKey, queued);
         return next;
     }
 
@@ -266,16 +332,21 @@ function toast(message) {
     wx.showToast({ title: message, icon: 'none', duration: 2500 });
 }
 
-function scanAgain() {
+function scanAgain(openTable, dishId) {
+    const navigate = typeof openTable === 'function' ? openTable : url => wx.reLaunch({ url });
     wx.scanCode({
         onlyFromCamera: true,
         success(result) {
             const code = fmt.parseTableFromScanResult(result);
             if (!code) { toast('请扫描桌上的点餐码'); return; }
-            wx.reLaunch({ url: `/pages/index/index?table=${encodeURIComponent(code)}` });
+            const url = dishId ? route('index', code, '', dishId) : `/pages/index/index?table=${encodeURIComponent(code)}`;
+            navigate(url);
         },
         fail(error) { if (!fmt.isScanCancelled(error)) toast('扫码失败，请重试'); },
     });
 }
 
-module.exports = { routeContext, route, connect, billView, billName, lineView, amounts, toast, scanAgain, failureText };
+module.exports = {
+    routeContext, route, requestId, openMenu, takeMenuIntent, openOrders, ordersContext,
+    connect, billView, billName, lineView, amounts, toast, scanAgain, failureText,
+};

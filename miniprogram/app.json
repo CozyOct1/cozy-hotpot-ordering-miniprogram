@@ -1,5 +1,7 @@
 {
   "pages": [
+    "pages/home/home",
+    "pages/order-entry/order-entry",
     "pages/index/index",
     "pages/cart/cart",
     "pages/orders/orders",
@@ -12,12 +14,47 @@
     "pages/admin-team/admin-team",
     "pages/admin-settings/admin-settings"
   ],
+  "tabBar": {
+    "color": "#6f5d54",
+    "selectedColor": "#a83328",
+    "backgroundColor": "#fffcf7",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/home",
+        "text": "首页",
+        "iconPath": "images/ui/home.png",
+        "selectedIconPath": "images/ui/home-active.png"
+      },
+      {
+        "pagePath": "pages/order-entry/order-entry",
+        "text": "点餐",
+        "iconPath": "images/ui/bowl.png",
+        "selectedIconPath": "images/ui/bowl-active.png"
+      },
+      {
+        "pagePath": "pages/orders/orders",
+        "text": "订单",
+        "iconPath": "images/ui/receipt.png",
+        "selectedIconPath": "images/ui/receipt-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+        "iconPath": "images/ui/user.png",
+        "selectedIconPath": "images/ui/user-active.png"
+      }
+    ]
+  },
   "window": {
-    "navigationBarTitleText": "小火锅点餐",
-    "navigationBarBackgroundColor": "#fff7f8",
+    "navigationBarTitleText": "小牛火锅点餐",
+    "navigationBarBackgroundColor": "#faf5ed",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#fff7f8",
+    "backgroundColor": "#faf5ed",
     "backgroundTextStyle": "dark"
+  },
+  "usingComponents": {
+    "ui-icon": "/components/ui-icon/ui-icon"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

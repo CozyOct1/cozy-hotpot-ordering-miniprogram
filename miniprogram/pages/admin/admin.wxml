@@ -1,59 +1,76 @@
+<template name="workTable">
+    <button wx:if="{{table.bill}}" class="work-table {{table.bill.pendingCount ? 'table-pending' : ''}}"
+        hover-class="table-pressed" hover-start-time="0" hover-stay-time="100" data-id="{{table.bill._id}}" bindtap="openBill">
+        <view class="work-table-heading">
+            <text class="table-name">{{table.title}}</text>
+            <ui-icon name="chevron-right" tone="muted" />
+        </view>
+        <text class="merchant-status {{table.bill.pendingCount ? 'is-pending' : 'is-active'}}">{{table.bill.pendingCount ? table.bill.pendingCount + ' 批待接单' : '用餐中'}}</text>
+        <text class="table-info">{{table.bill.persons}} 位 · {{table.bill.totalText}}</text>
+    </button>
+    <view wx:else class="work-table table-empty"><text class="table-name">{{table.title}}</text><text class="table-info">空桌</text></view>
+</template>
+
 <view class="page merchant-page">
     <view wx:if="{{!loaded}}" class="merchant-panel merchant-state" aria-role="status">
         <text class="merchant-state-title">正在打开工作台</text>
         <text>正在确认当前微信的门店身份…</text>
     </view>
     <block wx:elif="{{role}}">
-        <view class="merchant-heading">
-            <text class="merchant-heading-title">商家工作台</text>
-            <text class="merchant-heading-detail">{{name}} · {{role === 'owner' ? '店主' : '店员'}}</text>
+        <view class="merchant-heading shift-heading">
+            <text class="merchant-heading-title">{{name || '商家工作台'}}</text>
+            <view class="shift-role"><ui-icon name="user" tone="muted" /><text>{{role === 'owner' ? '店主' : '店员'}}</text></view>
         </view>
-        <view class="shift-summary {{waitingCount ? 'has-pending' : ''}}">
-            <text class="shift-pending">{{loadedBills ? waitingCount + ' 批待接单' : '正在读取待接单'}}</text>
-            <text wx:if="{{loadedBills}}" class="merchant-meta">{{activeCount}} 桌用餐中</text>
+        <view wx:if="{{loadedBills}}" class="shift-summary {{waitingCount ? 'has-pending' : ''}}">
+            <button class="shift-stat shift-pending {{tableFilter === 'pending' ? 'is-selected' : ''}}"
+                aria-label="{{waitingCount}} 批待接单，筛选待接单桌台" aria-pressed="{{tableFilter === 'pending'}}" bindtap="togglePendingTables">
+                <view class="shift-stat-value"><text class="shift-number">{{waitingCount}}</text><text>批待接单</text></view>
+                <ui-icon name="{{tableFilter === 'pending' ? 'check' : 'chevron-right'}}" tone="muted" aria-hidden="{{true}}" />
+            </button>
+            <view class="shift-stat"><text class="shift-number">{{activeCount}}</text><text>桌用餐中</text></view>
+        </view>
+
+        <view wx:if="{{pendingSettlements.length}}" class="merchant-panel settlement-queue">
+            <view class="shift-role"><ui-icon name="receipt" tone="accent" /><text class="merchant-section-title">待确认结算</text></view>
+            <button wx:for="{{pendingSettlements}}" wx:key="billId" class="btn-ghost merchant-button" data-id="{{item.billId}}" bindtap="openBill">确认{{item.tableLabel}}结算结果</button>
         </view>
 
         <view wx:if="{{role === 'owner'}}" class="owner-tools" aria-label="门店管理">
-            <button size="mini" class="btn-ghost merchant-button compact" data-page="dishes" bindtap="ownerPage">菜单</button>
-            <button size="mini" class="btn-ghost merchant-button compact" data-page="tables" bindtap="ownerPage">桌台</button>
-            <button size="mini" class="btn-ghost merchant-button compact" data-page="settings" bindtap="ownerPage">费用</button>
-            <button size="mini" class="btn-ghost merchant-button compact" data-page="team" bindtap="ownerPage">员工</button>
-            <button size="mini" class="btn-ghost merchant-button compact" data-page="history" bindtap="ownerPage" aria-label="历史账单">历史</button>
+            <button size="mini" class="owner-tool" data-page="dishes" bindtap="ownerPage"><ui-icon name="menu" /><text>菜单</text></button>
+            <button size="mini" class="owner-tool" data-page="tables" bindtap="ownerPage"><ui-icon name="table" /><text>桌台</text></button>
+            <button size="mini" class="owner-tool" data-page="settings" bindtap="ownerPage"><ui-icon name="settings" /><text>费用</text></button>
+            <button size="mini" class="owner-tool" data-page="team" bindtap="ownerPage"><ui-icon name="users" /><text>员工</text></button>
+            <button size="mini" class="owner-tool" data-page="history" bindtap="ownerPage" aria-label="历史账单"><ui-icon name="history" /><text>历史</text></button>
         </view>
-        <view class="merchant-section"><text class="merchant-section-title">营业桌台</text><text wx:if="{{loadedBills}}" class="merchant-meta">{{tables.length}} 张</text></view>
-        <view wx:if="{{billError}}" class="merchant-panel merchant-state" aria-role="alert">
-            <text class="merchant-state-title">桌账刷新失败</text>
-            <text>{{billError}}</text>
-            <button size="mini" class="btn-ghost merchant-button compact" bindtap="retryBills">重新加载</button>
+        <view class="merchant-section tables-heading">
+            <view class="shift-role"><text class="merchant-section-title">营业桌台</text><text wx:if="{{loadedBills}}" class="merchant-meta">{{tables.length}} 张</text></view>
+            <button wx:if="{{loadedBills || billError}}" class="ui-icon-button" aria-label="刷新营业桌台" disabled="{{refreshingBills}}" bindtap="retryBills"><ui-icon class="{{refreshingBills ? 'ui-busy-icon' : ''}}" name="refresh" tone="accent" /></button>
+        </view>
+        <view wx:if="{{loadedBills && tables.length}}" class="table-filters" aria-label="营业桌台筛选">
+            <button size="mini" class="table-filter {{tableFilter === 'all' ? 'is-selected' : ''}}" aria-pressed="{{tableFilter === 'all'}}" data-filter="all" bindtap="filterTables">全部桌台</button>
+            <button size="mini" class="table-filter {{tableFilter === 'pending' ? 'is-selected' : ''}}" aria-pressed="{{tableFilter === 'pending'}}" data-filter="pending" bindtap="filterTables"><ui-icon name="clock" tone="{{tableFilter === 'pending' ? 'accent' : 'muted'}}" /><text>待接单</text></button>
+        </view>
+        <view wx:if="{{billError}}" class="table-feedback" aria-role="alert">
+            <ui-icon name="warning" tone="accent" />
+            <view><text>{{loadedBills ? '刷新失败，显示上次结果' : '桌账加载失败'}}</text><text class="table-feedback-detail">{{billError}}</text></view>
         </view>
         <view wx:if="{{!loadedBills && !billError}}" class="merchant-panel merchant-state" aria-role="status">正在加载营业桌台…</view>
-        <view wx:elif="{{loadedBills && !tables.length}}" class="merchant-panel merchant-state">
+        <view wx:elif="{{loadedBills && !billError && !tables.length}}" class="merchant-panel merchant-state">
             <text class="merchant-state-title">暂无营业桌台</text>
             <text wx:if="{{role === 'owner'}}">可以在「桌台」新增或重新启用。</text>
         </view>
-        <view wx:if="{{tables.length}}" class="table-grid">
-            <block wx:for="{{tables}}" wx:key="_id">
-                <button wx:if="{{item.bill}}" class="work-table table-open {{item.bill.pendingCount ? 'table-pending' : ''}}"
-                    hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"
-                    data-id="{{item.bill._id}}" bindtap="openBill">
-                    <text class="table-name">{{item.title}}</text>
-                    <text class="table-info">{{item.bill.persons}} 位 · {{item.bill.totalText}}</text>
-                    <text class="merchant-status {{item.bill.pendingCount ? 'is-pending' : 'is-active'}}">{{item.bill.pendingCount ? item.bill.pendingCount + ' 批待接单' : '用餐中'}}</text>
-                </button>
-                <view wx:else class="work-table table-empty">
-                    <text class="table-name">{{item.title}}</text>
-                    <text class="table-info">空桌</text>
-                </view>
+        <view wx:elif="{{loadedBills && !billError && tableFilter === 'pending' && !pendingTables.length}}" class="merchant-panel merchant-state">
+            <text class="merchant-state-title">没有待接单的营业桌</text>
+        </view>
+        <view wx:if="{{tableFilter === 'pending' ? pendingTables.length : tables.length}}" class="table-grid">
+            <block wx:for="{{tableFilter === 'pending' ? pendingTables : tables}}" wx:key="_id">
+                <template is="workTable" data="{{table: item}}" />
             </block>
         </view>
-        <block wx:if="{{testTables.length}}">
+        <block wx:if="{{testTables.length && tableFilter === 'all'}}">
             <view class="merchant-section"><text class="merchant-section-title">测试桌台</text></view>
             <view class="table-grid">
-                <button wx:for="{{testTables}}" wx:key="_id" class="work-table table-open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100" data-id="{{item.bill._id}}" bindtap="openBill">
-                    <text class="table-name">{{item.title}}</text>
-                    <text class="table-info">{{item.bill.persons}} 位 · {{item.bill.totalText}}</text>
-                    <text class="merchant-status {{item.bill.pendingCount ? 'is-pending' : 'is-active'}}">{{item.bill.pendingCount ? item.bill.pendingCount + ' 批待接单' : '用餐中'}}</text>
-                </button>
+                <block wx:for="{{testTables}}" wx:key="_id"><template is="workTable" data="{{table: item}}" /></block>
             </view>
         </block>
 
@@ -63,23 +80,27 @@
         <text>{{identityError}}</text>
         <button size="mini" class="btn-ghost merchant-button compact" bindtap="refreshIdentity">重新连接</button>
     </view>
-    <view wx:else class="merchant-panel merchant-login">
+    <view wx:elif="{{joinMode}}" class="merchant-panel merchant-login">
         <view class="merchant-heading">
-            <text class="merchant-heading-title">{{hasOwner ? '店员加入' : '绑定店主微信'}}</text>
-            <text class="merchant-heading-detail">{{hasOwner ? '请使用店主给你的一次性邀请码。' : '用门店管理员口令，将当前微信设为店主。'}}</text>
+            <text class="merchant-heading-title">{{joinMode === 'staff' ? '店员邀请' : '绑定店主微信'}}</text>
+            <text class="merchant-heading-detail">{{joinMode === 'staff' ? '填写称呼，将当前微信加入门店。' : '用门店管理员口令，将当前微信设为店主。'}}</text>
         </view>
         <block wx:if="{{mode === 'cloud'}}">
             <view>
                 <text class="field-label">工作台称呼</text>
-                <input class="field" placeholder="例如 王店长" maxlength="20" bindinput="inputName" value="{{identityName}}" disabled="{{busy}}" />
+                <input class="field" placeholder="例如 小王" maxlength="20" bindinput="inputName" value="{{identityName}}" disabled="{{busy}}" />
             </view>
-            <view>
-                <text class="field-label">{{hasOwner ? '邀请码' : '管理员口令'}}</text>
-                <input class="field" password="{{!hasOwner}}" placeholder="{{hasOwner ? '请输入店主提供的邀请码' : '请输入门店管理员口令'}}"
+            <view wx:if="{{joinMode === 'owner'}}">
+                <text class="field-label">管理员口令</text>
+                <input class="field" password="{{true}}" placeholder="请输入门店管理员口令"
                     maxlength="60" bindinput="inputCredential" value="{{credential}}" disabled="{{busy}}" confirm-type="done" bindconfirm="connect" />
             </view>
             <text wx:if="{{error}}" class="merchant-notice" aria-role="alert">{{error}}</text>
-            <button class="btn-primary merchant-button" loading="{{busy}}" disabled="{{busy}}" bindtap="connect">{{hasOwner ? '加入门店' : '绑定店主'}}</button>
+            <button class="btn-primary merchant-button" loading="{{busy}}" disabled="{{busy}}" bindtap="connect">{{joinMode === 'staff' ? '加入门店' : '绑定店主'}}</button>
         </block>
+    </view>
+    <view wx:else class="merchant-panel merchant-state merchant-restricted">
+        <text class="merchant-state-title">当前微信未获商家权限</text>
+        <button size="mini" class="btn-ghost merchant-button compact" bindtap="goProfile">返回我的</button>
     </view>
 </view>

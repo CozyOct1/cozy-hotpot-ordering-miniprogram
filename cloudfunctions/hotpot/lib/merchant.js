@@ -30,13 +30,16 @@ function findMember(team, openid) {
     return (team.staff || []).find((person) => person.openid === openid) || null;
 }
 
-async function requireRole(openid, minimum, reader = store.db()) {
-    const team = await data.read(reader, TEAM_COLLECTION, TEAM_ID);
+function requireTeamRole(team, openid, minimum) {
     const member = findMember(team, openid);
     if (!member || (minimum === 'owner' && member.role !== 'owner')) {
         throw new BusinessError(minimum === 'owner' ? '只有店主可以操作' : '请先绑定商家账号', 'FORBIDDEN');
     }
     return member;
+}
+
+async function requireRole(openid, minimum, reader = store.db()) {
+    return requireTeamRole(await data.read(reader, TEAM_COLLECTION, TEAM_ID), openid, minimum);
 }
 
 async function status(p, ctx) {
@@ -94,27 +97,53 @@ async function claim(p, ctx) {
     return core.success(publicMember(result.member));
 }
 
+function publicTeamMember(member, primary) {
+    return { ...publicMember(member), joinedAt: member.joinedAt, isPrimaryOwner: member === primary };
+}
+
 async function staff(p, ctx) {
-    await ctx.requireRole('owner');
     const team = await data.read(store.db(), TEAM_COLLECTION, TEAM_ID);
-    const members = [team.owner, ...(team.staff || [])].map((person) => ({
-        ...publicMember(person), joinedAt: person.joinedAt,
-    }));
-    return core.success({ members });
+    const caller = requireTeamRole(team, ctx.openid, 'owner');
+    const self = { ...publicMember(caller), isPrimaryOwner: caller === team.owner };
+    const members = [team.owner, ...(team.staff || [])].map((person) => publicTeamMember(person, team.owner));
+    return core.success({ self, members, invites: activeInvites(team).map(publicInvite) });
+}
+
+function activeInvites(team) {
+    return (team && team.invites || []).filter((row) => row.expiresAt > Date.now());
+}
+
+function publicInvite(invite) {
+    return { inviteId: invite.id || invite.hash.slice(0, 24), expiresAt: invite.expiresAt };
 }
 
 async function invite(p, ctx) {
-    await ctx.requireRole('owner');
     const code = crypto.randomBytes(5).toString('hex').toUpperCase();
-    const expiresAt = Date.now() + INVITE_EXPIRY_MS;
+    const entry = { id: crypto.randomBytes(12).toString('hex'), hash: store.sha256(code), expiresAt: Date.now() + INVITE_EXPIRY_MS };
     await data.transaction(async (tx) => {
         const team = await data.read(tx, TEAM_COLLECTION, TEAM_ID);
-        const invites = (team.invites || []).filter((row) => row.expiresAt > Date.now());
-        if (invites.length >= MAX_INVITES) throw new BusinessError('有效邀请码已达上限，请使用已有邀请码');
-        invites.push({ hash: store.sha256(code), expiresAt });
-        await data.write(tx, TEAM_COLLECTION, TEAM_ID, { ...team, invites });
+        requireTeamRole(team, ctx.openid, 'owner');
+        const invites = activeInvites(team);
+        if (invites.length >= MAX_INVITES) throw new BusinessError('有效邀请已达上限，请取消未使用的邀请后重试');
+        await data.write(tx, TEAM_COLLECTION, TEAM_ID, { ...team, invites: invites.concat(entry) });
     });
-    return core.success({ code, expiresAt });
+    return core.success({ code, ...publicInvite(entry) });
+}
+
+async function cancelInvite(p, ctx) {
+    const cancelled = await data.transaction(async (tx) => {
+        const team = await data.read(tx, TEAM_COLLECTION, TEAM_ID);
+        requireTeamRole(team, ctx.openid, 'owner');
+        if (typeof p.inviteId !== 'string' || !/^[a-f0-9]{24}$/.test(p.inviteId)) {
+            throw new BusinessError('邀请编号无效');
+        }
+        const invites = activeInvites(team);
+        const keep = invites.filter((row) => publicInvite(row).inviteId !== p.inviteId);
+        if (keep.length === invites.length) return false;
+        await data.write(tx, TEAM_COLLECTION, TEAM_ID, { ...team, invites: keep });
+        return true;
+    });
+    return core.success({ inviteId: p.inviteId, cancelled });
 }
 
 async function join(p, ctx) {
@@ -127,8 +156,8 @@ async function join(p, ctx) {
         const team = await data.read(tx, TEAM_COLLECTION, TEAM_ID);
         const existing = findMember(team, ctx.openid);
         if (existing) return existing;
-        const invites = (team && team.invites || []).filter((row) => row.expiresAt > Date.now());
-        if (!invites.some((row) => row.hash === hash)) throw new BusinessError('邀请码已使用或已过期');
+        const invites = activeInvites(team);
+        if (!invites.some((row) => row.hash === hash)) throw new BusinessError('邀请码已使用、取消或过期，请向店主索取新邀请', 'INVITE_INACTIVE');
         const people = team.staff || [];
         if (people.length >= MAX_STAFF) throw new BusinessError('店员人数已达上限');
         const person = memberFor(ctx.openid, 'staff', name);
@@ -141,14 +170,42 @@ async function join(p, ctx) {
 }
 
 async function revoke(p, ctx) {
-    await ctx.requireRole('owner');
     await data.transaction(async (tx) => {
         const team = await data.read(tx, TEAM_COLLECTION, TEAM_ID);
-        if (team.owner.memberId === p.memberId) throw new BusinessError('店主权限始终有效');
-        const staff = (team.staff || []).filter((person) => person.memberId !== p.memberId);
-        await data.write(tx, TEAM_COLLECTION, TEAM_ID, { ...team, staff });
+        requireTeamRole(team, ctx.openid, 'owner');
+        if (team.owner.memberId === p.memberId) throw new BusinessError('主店主权限始终有效', 'FORBIDDEN');
+        const staff = team.staff || [];
+        const member = staff.find((person) => person.memberId === p.memberId);
+        if (!member) return;
+        if (member.role === 'owner') throw new BusinessError('请先由主店主将该店主设为店员', 'FORBIDDEN');
+        await data.write(tx, TEAM_COLLECTION, TEAM_ID, { ...team, staff: staff.filter((person) => person !== member) });
     });
     return core.success({ memberId: p.memberId });
+}
+
+async function setMemberRole(p, ctx) {
+    const member = await data.transaction(async (tx) => {
+        const team = await data.read(tx, TEAM_COLLECTION, TEAM_ID);
+        const primary = team && team.owner;
+        if (!ctx.openid || !primary || primary.openid !== ctx.openid) {
+            throw new BusinessError('只有主店主可以调整店主权限', 'FORBIDDEN');
+        }
+        const { memberId, role } = p;
+        if (memberId === primary.memberId) throw new BusinessError('主店主权限不能变更', 'FORBIDDEN');
+        if (role !== 'owner' && role !== 'staff') throw new BusinessError('人员角色无效', 'INVALID_ROLE');
+        if (typeof memberId !== 'string' || !/^[a-f0-9]{24}$/.test(memberId)) {
+            throw new BusinessError('成员编号无效', 'INVALID_MEMBER');
+        }
+        const people = team.staff || [];
+        const target = people.find((person) => person.memberId === memberId);
+        if (!target) throw new BusinessError('成员尚未加入或已移除', 'MEMBER_NOT_FOUND');
+        if (target.role === role) return publicTeamMember(target, primary);
+        const updated = { ...target, role };
+        const staff = people.map((person) => person === target ? updated : person);
+        await data.write(tx, TEAM_COLLECTION, TEAM_ID, { ...team, staff });
+        return publicTeamMember(updated, primary);
+    });
+    return core.success({ member });
 }
 
 async function getFees(reader = store.db()) {
@@ -178,8 +235,10 @@ const routes = {
     'merchant.claim': claim,
     'merchant.staff': staff,
     'merchant.invite': invite,
+    'merchant.cancelInvite': cancelInvite,
     'merchant.join': join,
     'merchant.revoke': revoke,
+    'merchant.setMemberRole': setMemberRole,
     'merchant.settings': settings,
     'merchant.saveSettings': saveSettings,
 };

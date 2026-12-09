@@ -106,6 +106,10 @@ function parseTableFromOptions(options) {
     return '';
 }
 
+function hasTableOptions(options) {
+    return Boolean(options && ['table', 'tableNumber', 'scene', 'q'].some(key => Object.prototype.hasOwnProperty.call(options, key)));
+}
+
 /** wx.scanCode 的结果：优先取小程序码返回的 path，其次取普通二维码的 result。 */
 function parseTableFromScanResult(res) {
     if (!res) return '';
@@ -135,6 +139,15 @@ function dishPhoto(item) {
     return /^\/?images\/cat-[a-z]+\.png$/.test(src) ? '' : src;
 }
 
+function menuSearchText(value) {
+    return String(value || '').normalize('NFKC').toLowerCase().trim();
+}
+
+function matchesDishName(dish, words) {
+    const names = [dish.name, ...(Array.isArray(dish.aliases) ? dish.aliases : [])].map(menuSearchText);
+    return words.every((word) => names.some((name) => name.includes(word)));
+}
+
 module.exports = {
     yuan,
     plainYuan,
@@ -143,8 +156,11 @@ module.exports = {
     makeOrderNo,
     isValidTableCode,
     parseTableFromOptions,
+    hasTableOptions,
     parseTableFromScanResult,
     isScanCancelled,
     makeError,
     dishPhoto,
+    menuSearchText,
+    matchesDishName,
 };

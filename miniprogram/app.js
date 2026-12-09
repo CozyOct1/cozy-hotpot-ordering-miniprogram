@@ -30,11 +30,8 @@ App({
         set extraContext(value) { state.setExtraContext(value); },
     },
 
-    onLaunch(options) {
-        // 桌号、购物车的恢复由 state 初始化时完成（含历史人数缓存清理）。
-        // 冷启动带桌码时以此为准，覆盖上一次扫码留下的旧桌号。
-        const fromScene = fmt.parseTableFromOptions(options && (options.query || options));
-        if (fromScene) state.setTableCode(fromScene);
+    onLaunch() {
+        // 扫码页面先由服务端验证桌台，再更新本机绑定。
         this.initPromise = store.init().then((res) => {
             state.setMode(res.mode);
             return res;
@@ -46,7 +43,7 @@ App({
         this.wasShown = true;
         if (!wasShown || !options || !options.query || !TABLE_SCAN_SCENES.has(Number(options.scene))) return;
         const code = fmt.parseTableFromOptions(options.query);
-        if (code) wx.reLaunch({ url: '/pages/index/index?table=' + encodeURIComponent(code) });
+        if (code || fmt.hasTableOptions(options.query)) wx.reLaunch({ url: '/pages/index/index?table=' + encodeURIComponent(code) });
     },
 
     ready() {

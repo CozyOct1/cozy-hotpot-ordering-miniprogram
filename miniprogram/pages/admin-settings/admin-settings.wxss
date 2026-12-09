@@ -2,5 +2,14 @@
 
 .settings-page { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }
 .fee-form { display: grid; gap: 16rpx; }
-.fee-form + .fee-form { margin-top: 16rpx; }
-.fee-form input { box-sizing: border-box; width: 100%; font-variant-numeric: tabular-nums; }
+.maintenance { margin-top: 18rpx; padding: 6rpx 20rpx; }
+.maintenance button.maintenance-toggle { justify-content: space-between; gap: 10rpx; width: 100%; padding: 0; color: var(--ink); font-weight: 650; }
+.maintenance-body { display: grid; gap: 12rpx; padding: 10rpx 0 16rpx; border-top: 1rpx solid var(--line); }
+.maintenance-body button { width: auto; justify-self: start; }
+.settings-heading { display: flex; align-items: center; gap: 10rpx; }
+.fee-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12rpx; }
+.fee-entry { display: flex; align-items: center; gap: 6rpx; padding: 0 12rpx; }
+.fee-entry:focus-within { border-color: var(--accent-border); }
+.fee-entry input { flex: 1; min-width: 0; min-height: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fee-entry input:focus-visible { outline-offset: -3rpx; }
+.fee-entry .merchant-meta { flex-shrink: 0; }

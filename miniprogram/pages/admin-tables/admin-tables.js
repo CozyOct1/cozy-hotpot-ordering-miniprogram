@@ -96,6 +96,7 @@ Page({
     openQrcode(event) {
         const table = this.data.tables.find((row) => row._id === event.currentTarget.dataset.id);
         if (!table) return;
+        this.qrRequest = null;
         this.setData({
             showQr: true, qrId: table._id, qrTitle: table.displayCode, qrCode: table.code, qrImage: '', qrError: '', qrLoading: false,
         });
@@ -123,7 +124,8 @@ Page({
             }
         }
     },
-    qrImageFailed() {
+    qrImageFailed(event) {
+        if (!this.data.showQr || event.currentTarget.dataset.src !== this.data.qrImage) return;
         this.setData({ qrImage: '', qrError: '桌码图片未能加载，请重新生成' });
     },
 

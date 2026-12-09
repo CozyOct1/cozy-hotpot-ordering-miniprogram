@@ -348,17 +348,29 @@ function merchantReply(bill) {
     return core.success({ bill: model.publicBill(bill, true) });
 }
 
-function mutateMerchant(action, run) {
+function mutateMerchant(action, run, { requireRequestContext = false } = {}) {
     return async (p, ctx) => {
         await getDb();
         const billId = billIdOf(p);
         return transaction(async (tx) => {
             const actor = await merchantActor(ctx, 'staff', tx);
-            const request = requestKey(p, billId, action, actor.key, true);
+            if (action === 'settle' && p.actorId !== undefined && p.actorId !== actor.key) {
+                throw new BusinessError('当前微信无法确认这笔结算', 'FORBIDDEN');
+            }
+            if (requireRequestContext) {
+                if (typeof p.requestId !== 'string') throw new BusinessError('操作编号无效，请刷新后重试');
+                if (!Number.isSafeInteger(p.revision) || p.revision < 1) throw new BusinessError('桌账版本无效，请刷新后重试');
+            }
+            const request = requestKey(p, billId, action, actor.key, !requireRequestContext);
             const bill = await read(tx, BILLS, billId);
             if (!bill) throw new BusinessError('桌账不存在');
             const saved = request ? await read(tx, REQUESTS, request) : null;
-            if (saved) return merchantReply(bill);
+            if (saved) {
+                if (action === 'staff_add_custom' && bill.status !== OPEN) {
+                    return core.success({ bill: { _id: bill._id, status: bill.status } });
+                }
+                return merchantReply(bill);
+            }
             if (bill.status !== OPEN) throw new BusinessError('这张桌账已结束');
             if (p.revision != null && p.revision !== bill.revision) throw new BusinessError('桌账已更新，请刷新后重试');
             const now = Date.now();
@@ -385,7 +397,7 @@ function merchantEvent(bill, kind, actor, text, detail, now) {
 
 function recordAmendment(bill, batch, actor, text, detail, now) {
     return merchantEvent(bill, 'amendment', actor, text, {
-        ...detail, batchId: batch._id, showInKitchen: batch.status === 'accepted',
+        ...detail, batchId: batch._id, showInKitchen: batch.status === 'accepted' && batch.purpose !== 'custom',
     }, now);
 }
 
@@ -544,6 +556,41 @@ async function merchantAdd({ p, bill, actor, now, tx }) {
     return true;
 }
 
+async function merchantAddCustom({ p, bill, actor, now, tx }) {
+    const name = typeof p.name === 'string' ? core.cleanText(p.name, 61) : '';
+    if (!name || name.length > 60) throw new BusinessError('请输入不超过 60 字的加项名称');
+    const { amount } = p;
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999999999) {
+        throw new BusinessError('加项金额需为 1 至 999999999 分的整数');
+    }
+    const slot = await read(tx, SLOTS, bill.tableCode);
+    if (!slot || slot.billId !== bill._id) throw new BusinessError('当前桌账已变化，请刷新');
+
+    const lineId = model.id('line');
+    const line = model.withQty({
+        _id: lineId, key: lineId, name, dishId: '', categoryId: '', image: '',
+        specLabel: '', specOptions: [], price: amount, isPot: false,
+    }, 1);
+    const batch = model.batch('staff', 'custom', [line], actor.name, now);
+    Object.assign(batch, { status: 'accepted', acceptedAt: now, acceptedBy: actor.name });
+    bill.batches.push(batch);
+    merchantEvent(bill, 'staff_add_custom', actor, actor.name + '添加了「' + name + '」', {
+        batchId: batch._id, lineId, name, amount,
+    }, now);
+    return true;
+}
+
+const mutateCustomItem = mutateMerchant('staff_add_custom', merchantAddCustom, { requireRequestContext: true });
+
+async function addCustomItem(p, ctx) {
+    try {
+        return await mutateCustomItem(p, ctx);
+    } catch (error) {
+        if (error instanceof BusinessError && !error.code) throw new BusinessError(error.message, 'CUSTOM_ITEM_REJECTED');
+        throw error;
+    }
+}
+
 async function closeBill({ p, bill, actor, now, tx }, status) {
     if (p.revision !== bill.revision) throw new BusinessError('桌账已更新，请重新核对金额');
     const slot = await read(tx, SLOTS, bill.tableCode);
@@ -586,6 +633,7 @@ module.exports = {
     'bill.pot': mutateMerchant('pot', changePot),
     'bill.quantity': mutateMerchant('quantity', changeQuantity),
     'bill.add': mutateMerchant('staff_add', merchantAdd),
+    'bill.addCustom': addCustomItem,
     'bill.settle': mutateMerchant('settle', (args) => closeBill(args, 'settled')),
     'bill.void': mutateMerchant('void', (args) => closeBill(args, 'void')),
 };

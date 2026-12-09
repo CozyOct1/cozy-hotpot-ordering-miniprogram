@@ -9,6 +9,8 @@ const data = require('./merchant-db');
 const SORT_MODES = ['manual', 'priceAsc', 'priceDesc'];
 const CATEGORY_FEE = 'cat_extra';
 const MAX_IMAGE_BYTES = 640 * 1024;
+const MAX_ALIASES = 10;
+const MAX_ALIAS_LENGTH = 24;
 const DISPLAY_CODES = 'table_display_codes';
 const SLOTS = 'dining_slots';
 const FIRST_INITIAL_TABLE = 1001;
@@ -80,6 +82,17 @@ function tagList(dish) {
     return Array.from(new Set(values.slice(0, 20).map((tag) => textOf(tag, 24)).filter(Boolean)));
 }
 
+function aliasList(values) {
+    if (!Array.isArray(values)) return [];
+    const aliases = new Map();
+    for (const raw of values.slice(0, MAX_ALIASES * 2)) {
+        const alias = textOf(raw, MAX_ALIAS_LENGTH);
+        if (alias && !aliases.has(alias.toLowerCase())) aliases.set(alias.toLowerCase(), alias);
+        if (aliases.size === MAX_ALIASES) break;
+    }
+    return [...aliases.values()];
+}
+
 function imageOf(value) {
     const image = textOf(value, 512);
     if (image && !/^(?:\/images\/[A-Za-z0-9_.-]+|(?:https|cloud):\/\/[^\s]+)$/.test(image)) {
@@ -99,6 +112,10 @@ function categoryRecord(input) {
 
 function dishRecord(input) {
     const tags = tagList(input);
+    if (input.aliases !== undefined && (!Array.isArray(input.aliases) ||
+        input.aliases.length > MAX_ALIASES || input.aliases.some((value) => typeof value !== 'string' || value.trim().length > MAX_ALIAS_LENGTH))) {
+        throw new BusinessError('每道菜最多设置 10 个别名，每个别名最多 24 个字');
+    }
     return {
         name: textOf(input.name, 60, '请填写菜品名称'),
         categoryId: idOf(input.categoryId),
@@ -106,6 +123,7 @@ function dishRecord(input) {
         image: imageOf(input.image),
         desc: textOf(input.desc, 400),
         tags,
+        aliases: aliasList(input.aliases),
         tag: tags[0] || '',
         specs: specsOf(input.specs),
         sort: sortOrder(input.sort),
@@ -129,7 +147,7 @@ function selectCategory(category) {
 function selectDish(dish) {
     return {
         _id: dish._id, name: dish.name, categoryId: dish.categoryId, price: dish.price,
-        image: dish.image || '', desc: dish.desc || '', tags: tagList(dish), tag: dish.tag || '',
+        image: dish.image || '', desc: dish.desc || '', tags: tagList(dish), tag: dish.tag || '', aliases: aliasList(dish.aliases),
         specs: dish.specs || [], sort: sortOrder(dish.sort), soldOut: dish.soldOut === true,
         enabled: dish.enabled !== false,
         isPot: dish.isPot === undefined ? dish.categoryId === core.POT_CATEGORY : dish.isPot === true,
@@ -224,16 +242,28 @@ async function saveDish(p, ctx) {
     const input = p.dish || {};
     const id = input._id ? idOf(input._id) : 'dish_' + crypto.randomBytes(9).toString('hex');
     const fields = dishRecord(input);
+    if (p.expectedImage !== undefined && (typeof p.expectedImage !== 'string' || p.expectedImage.length > 512)) {
+        throw new BusinessError('请重新打开菜品编辑');
+    }
     if (fields.categoryId === CATEGORY_FEE) throw new BusinessError('小料和餐具费用请在门店设置里修改');
-    await data.transaction(async (tx) => {
+    const saved = await data.transaction(async (tx) => {
         const prior = await data.read(tx, 'dishes', id);
         const category = await data.read(tx, 'categories', fields.categoryId);
         if (input._id && (!prior || prior.archived || prior.perPerson)) throw new BusinessError('该菜品已移除');
         if (!category || category.archived) throw new BusinessError('请选择一个现有分类');
-        await data.write(tx, 'dishes', id, { ...prior, ...fields, updatedAt: Date.now() });
+        // Older clients omit aliases when saving unrelated fields.
+        const next = { ...fields, aliases: input.aliases === undefined ? aliasList(prior && prior.aliases) : fields.aliases };
+        if (prior && p.expectedImage !== undefined && (prior.image || '') !== p.expectedImage) {
+            if (fields.image !== p.expectedImage && fields.image !== prior.image) {
+                throw new BusinessError('菜图已被修改，请重新打开菜品编辑', 'PHOTO_CONFLICT');
+            }
+            next.image = prior.image || '';
+        }
+        await data.write(tx, 'dishes', id, { ...prior, ...next, updatedAt: Date.now() });
         await data.write(tx, 'categories', fields.categoryId, { ...category, menuRevision: (category.menuRevision || 0) + 1 });
+        return next;
     });
-    return core.success({ _id: id, ...fields });
+    return core.success({ _id: id, ...saved });
 }
 
 async function updateDishState(p, ctx, archive) {
@@ -326,17 +356,56 @@ function fileType(bytes) {
     throw new BusinessError('请选择 JPG、PNG 或 WebP 图片');
 }
 
-async function uploadImage(p, ctx) {
-    await ctx.requireRole('owner');
-    if (typeof p.base64 !== 'string' || p.base64.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) {
+function decodeImage(base64) {
+    if (typeof base64 !== 'string' || base64.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) {
         throw new BusinessError('图片过大，请压缩后上传');
     }
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(p.base64)) throw new BusinessError('图片内容无效');
-    const content = Buffer.from(p.base64, 'base64');
-    const extension = fileType(content);
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new BusinessError('图片内容无效');
+    const content = Buffer.from(base64, 'base64');
+    if (content.length > MAX_IMAGE_BYTES) throw new BusinessError('图片过大，请压缩后上传');
+    return { content, extension: fileType(content) };
+}
+
+async function uploadImage(p, ctx) {
+    await ctx.requireRole('owner');
+    const { content, extension } = decodeImage(p.base64);
     const path = 'menu/' + crypto.randomBytes(14).toString('hex') + '.' + extension;
     const upload = await ctx.cloud.uploadFile({ cloudPath: path, fileContent: content });
     return core.success({ fileID: upload.fileID });
+}
+
+function checkDishPhoto(dish, expectedImage, cloudPath) {
+    if (!dish || dish.archived || dish.perPerson || dish.categoryId === CATEGORY_FEE) throw new BusinessError('该菜品已移除');
+    const image = dish.image || '';
+    if (PUBLIC_UPLOAD.test(image) && image.endsWith('/' + cloudPath)) return image;
+    if (image !== expectedImage) throw new BusinessError('菜图已被修改，请重新为这张照片选择菜品', 'PHOTO_CONFLICT');
+    return '';
+}
+
+async function setDishPhoto(p, ctx) {
+    await ctx.requireRole('owner');
+    const id = idOf(p.id);
+    if (typeof p.expectedImage !== 'string' || p.expectedImage.length > 512) throw new BusinessError('请重新为这张照片选择菜品');
+    const { content, extension } = decodeImage(p.base64);
+    // Identical retries share one storage object, even when a response was lost.
+    const hash = crypto.createHash('sha256').update(id + '\0').update(content).digest('hex').slice(0, 28);
+    const cloudPath = 'menu/' + hash + '.' + extension;
+    const previous = await data.read(store.db(), 'dishes', id);
+    const currentImage = checkDishPhoto(previous, p.expectedImage, cloudPath);
+    if (currentImage) return core.success({ _id: id, image: currentImage });
+
+    const { fileID } = await ctx.cloud.uploadFile({ cloudPath, fileContent: content });
+    if (typeof fileID !== 'string' || !PUBLIC_UPLOAD.test(fileID) || !fileID.endsWith('/' + cloudPath)) {
+        throw new BusinessError('图片上传未完成，请重试');
+    }
+    const image = await data.transaction(async (tx) => {
+        const current = await data.read(tx, 'dishes', id);
+        const savedImage = checkDishPhoto(current, p.expectedImage, cloudPath);
+        if (savedImage) return savedImage;
+        await tx.collection('dishes').doc(id).update({ data: { image: fileID, updatedAt: Date.now() } });
+        return fileID;
+    });
+    return core.success({ _id: id, image });
 }
 
 async function qrcode(p, ctx) {
@@ -443,6 +512,7 @@ const routes = {
     'merchant.disableTable': disableTable,
     'merchant.qrcode': qrcode,
     'merchant.uploadImage': uploadImage,
+    'merchant.setDishPhoto': setDishPhoto,
     'merchant.initialize': initialize,
 };
 

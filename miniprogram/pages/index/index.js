@@ -1,7 +1,13 @@
 const store = require('../../utils/store');
 const fmt = require('../../utils/format');
 const customer = require('../../utils/customer-bill');
+const submission = require('../../utils/submission-recovery');
 const options = require('../../utils/item-options');
+
+const ALL_DISHES = 'menu-all';
+const DISH_PAGE_SIZE = 24;
+let menuPosition;
+let openingDraft;
 
 Page({
     data: {
@@ -16,45 +22,95 @@ Page({
         openingTotalText: fmt.yuan(0),
         starting: false,
         categories: [],
-        currentCat: '',
+        currentCat: ALL_DISHES,
+        categoryTitle: '全部菜品',
+        searchQuery: '',
+        focusedDishId: '',
         dishes: [],
+        dishTotal: 0,
+        hasMoreDishes: false,
+        dishScrollTop: 0,
+        dishScrollTarget: '',
+        dishQuantities: {},
+        busyDishes: {},
+        menuEditsPending: false,
         potDishes: [],
+        hasAvailablePots: false,
         potQuantities: {},
         cartCount: 0,
         cartTotalText: fmt.yuan(0),
-        totalText: fmt.yuan(0),
-        activity: [],
-        showActivity: false,
+        cartHasUnavailable: false,
+        pendingSubmission: false,
+        menuFeeRows: [],
+        cartPaused: false,
+        retrying: false,
+        latestActivity: [],
+        showFees: false,
+        showReturn: false,
         showSpec: false,
         specSaving: false,
         specError: '',
         specDish: null,
-        specGroups: [],
-        specQty: 1,
-        specPriceText: fmt.yuan(0),
+        failedPhotos: {},
     },
 
     onLoad(query) {
         const context = customer.routeContext(query, true);
+        this._requestedDish = query && typeof query.dish === 'string' && query.dish.length <= 128 ? query.dish : '';
         this._menu = [];
+        this._availableDishIds = null;
+        this._matches = [];
+        this._dishLimit = DISH_PAGE_SIZE;
         this._fees = [];
         this._pots = [];
+        this._dishScroll = 0;
+        this._menuViewRestored = false;
+        this._draftToRestore = openingDraft && openingDraft.tableCode === context.tableCode && !context.billId ? openingDraft : null;
         this._conn = customer.connect(this, context);
-        this.setData({ tableCode: context.tableCode });
-        if (!context.tableCode) this.setData({ viewState: 'scan' });
+        this._stopRecovery = submission.subscribe((billId, pending) => {
+            if (this.data.billId === billId) this.setData({ pendingSubmission: pending });
+        });
+        this.setData({
+            tableCode: context.tableCode, billId: context.billId,
+            pendingSubmission: Boolean(submission.get(context.billId)),
+        });
+        if (!context.tableCode) {
+            this.showState({ viewState: 'scan', errorText: context.invalidScan ? '桌码无效，请核对桌贴' : '' });
+        }
     },
 
     onShow() {
         this._navigating = false;
+        this.setData({ pendingSubmission: Boolean(submission.get(this.data.billId)) });
+        if (typeof getCurrentPages === 'function') this.setData({ showReturn: getCurrentPages().length === 1 });
         this._conn.start();
         if (this.data.tableCode) this.loadMenu();
     },
 
-    onHide() { this._conn.stop(); },
+    onHide() {
+        this.savePosition();
+        this._conn.stop();
+        this.setData({ showFees: false, showSpec: false });
+    },
 
     onUnload() {
+        this.savePosition();
         this._destroyed = true;
         this._conn.destroy();
+        this._stopRecovery();
+    },
+
+    savePosition() {
+        const { viewState, tableCode, billId, currentCat, personsPick, searchQuery } = this.data;
+        if (viewState === 'menu' && billId) {
+            menuPosition = {
+                tableCode, billId, currentCat, searchQuery,
+                searchOrigin: this._searchOrigin, scrollTop: this._dishScroll, limit: this._dishLimit,
+            };
+        }
+        if (viewState === 'opening' && Number.isInteger(this._openToken)) {
+            openingDraft = { tableCode, openToken: this._openToken, personsPick, pots: this._pots.map((line) => ({ ...line })) };
+        }
     },
 
     async loadMenu(force) {
@@ -85,12 +141,27 @@ Page({
                         labels: Array.isArray(dish.tags) && dish.tags.length ? dish.tags : dish.tag ? [dish.tag] : [],
                     };
                 });
-            this._categories = groups.filter((group) => this._menu.some((dish) => !dish.isPot && dish.categoryId === group._id));
+            const applicable = groups.filter((group) => this._menu.some((dish) => !dish.isPot && dish.categoryId === group._id));
+            this._categories = [{ _id: ALL_DISHES, name: '全部', title: '全部菜品' }, ...applicable];
             const known = this._categories.some((group) => group._id === this.data.currentCat);
-            const currentCat = known ? this.data.currentCat : (this._categories[0] || {})._id || '';
-            this.setData({ mode: store.getMode(), categories: this._categories, currentCat, potDishes: this._menu.filter((dish) => dish.isPot) });
+            const currentCat = known ? this.data.currentCat : ALL_DISHES;
+            this._availableDishIds = new Set(this._menu.filter((dish) => !dish.soldOut).map((dish) => dish._id));
+            const bill = this._billResult && this._billResult.bill;
+            const potDishes = this._menu.filter((dish) => dish.isPot);
+            this.setData({
+                mode: store.getMode(),
+                categories: this._categories,
+                potDishes,
+                hasAvailablePots: potDishes.some((dish) => !dish.soldOut),
+                ...(bill ? this.cartAmounts(bill.cart || []) : {}),
+            });
             this.repriceDraft();
-            this.filterDishes(currentCat);
+            if (!known) {
+                this._dishScroll = 0;
+                this._dishLimit = DISH_PAGE_SIZE;
+                this._restoredMenuScroll = undefined;
+            }
+            this.filterDishes(currentCat, known ? {} : { dishScrollTop: 0, dishScrollTarget: 'dishes-' + currentCat });
             this.render();
         })().catch((error) => {
             this._menuError = customer.failureText(error);
@@ -99,7 +170,7 @@ Page({
         try { await this._menuRequest; } finally { this._menuRequest = null; }
     },
 
-    onBillView(result, meta) {
+    onBillView(result, meta = {}) {
         const priorBill = this._billResult && this._billResult.bill;
         const billUnchanged = priorBill && result.bill
             && priorBill._id === result.bill._id && Number.isInteger(result.bill.revision)
@@ -115,7 +186,19 @@ Page({
         if (Number.isInteger(result.openToken)) {
             if (this._openToken !== undefined && result.openToken !== this._openToken && !result.bill) {
                 this._pots = [];
-                this.setData({ showSpec: false, openingNotice: '桌台状态有变化，请重新确认人数和锅底' });
+                if (openingDraft && openingDraft.tableCode === this.data.tableCode) openingDraft = null;
+                this.setData({ showSpec: false, showFees: false, openingNotice: '桌台状态有变化，请重新确认人数和锅底' });
+            }
+            if (this._draftToRestore && !result.bill) {
+                const draft = this._draftToRestore;
+                this._draftToRestore = null;
+                if (draft.openToken === result.openToken) {
+                    this._pots = draft.pots.map((line) => ({ ...line }));
+                    this.setData({ personsPick: draft.personsPick });
+                    if (this._menuLoaded) this.repriceDraft();
+                } else if (openingDraft === draft) {
+                    openingDraft = null;
+                }
             }
             this._openToken = result.openToken;
         }
@@ -126,20 +209,33 @@ Page({
         const becameOpen = bill.open && this.data.viewState !== 'menu';
         if (becameOpen) {
             this._pots = [];
-            this.setData({ showSpec: false, openingNotice: '' });
+            this._draftToRestore = null;
+            if (openingDraft && openingDraft.tableCode === this.data.tableCode) openingDraft = null;
+            this.setData({ showSpec: false, showFees: false, openingNotice: '' });
             if (!meta.isMutation && this.data.viewState === 'opening') customer.toast('同桌顾客已开桌');
         }
-        if (bill.status && !bill.open) this.setData({ showSpec: false, showActivity: false });
+        if (bill.status && !bill.open) this.setData({ showSpec: false, showFees: false });
+        const dishQuantities = {};
+        for (const item of bill.cart) dishQuantities[item.dishId] = (dishQuantities[item.dishId] || 0) + item.qty;
+        const latest = bill.events.find((event) => event.text);
         this.setData({
             tableName: bill.tableName,
             billId: bill.billId,
-            persons: bill.persons,
+            pendingSubmission: Boolean(submission.get(bill.billId)),
             statusText: bill.statusText,
-            cartCount: bill.cartCount,
-            cartTotalText: bill.cartTotalText,
-            totalText: bill.totalText,
-            activity: bill.events,
+            ...this.cartAmounts(bill.cart),
+            latestActivity: latest ? [latest] : [],
+            dishQuantities,
         });
+        if (bill.open && !this._menuViewRestored) {
+            this._menuViewRestored = true;
+            if (menuPosition && menuPosition.tableCode === this.data.tableCode && menuPosition.billId === bill.billId) {
+                this._restoredMenuScroll = menuPosition.scrollTop;
+                this._searchOrigin = menuPosition.searchOrigin;
+                this._dishLimit = menuPosition.limit;
+                this.filterDishes(menuPosition.currentCat, { searchQuery: menuPosition.searchQuery });
+            }
+        }
         if (!bill.open) this.updateOpeningAmounts();
         this.render();
     },
@@ -149,11 +245,39 @@ Page({
         this.render();
     },
 
+    cartAmounts(lines) {
+        const available = this._availableDishIds ? lines.filter((line) => this._availableDishIds.has(line.dishId)) : lines;
+        const { count, total } = customer.amounts(available);
+        return {
+            cartCount: count,
+            cartTotalText: fmt.yuan(total),
+            cartHasUnavailable: available.length !== lines.length,
+            menuFeeRows: available.map(customer.lineView),
+        };
+    },
+
+    showState(patch) {
+        if (patch.viewState !== this.data.viewState && typeof wx.setNavigationBarTitle === 'function') {
+            wx.setNavigationBarTitle({ title: patch.viewState === 'menu' ? '点菜' : patch.viewState === 'opening' ? '开桌' : '点餐' });
+        }
+        if (patch.viewState === 'menu' && this._restoredMenuScroll !== undefined) {
+            const scrollTop = this._restoredMenuScroll;
+            this._restoredMenuScroll = undefined;
+            this.setData(patch, () => {
+                if (this._destroyed || this.data.viewState !== 'menu') return;
+                this._dishScroll = scrollTop;
+                this.setData({ dishScrollTop: scrollTop });
+            });
+        } else {
+            this.setData(patch);
+        }
+    },
+
     render() {
         if (this._destroyed || !this.data.tableCode) return;
         const bill = this._billResult && this._billResult.bill;
         if (bill && bill.status !== 'open') {
-            this.setData({ viewState: 'closed', errorText: '', syncError: '' });
+            this.showState({ viewState: 'closed', errorText: '', syncError: '', cartPaused: false });
             return;
         }
         const errorText = (!this._menuLoaded && this._menuError) || (!this._billResult && this._billError) || '';
@@ -161,12 +285,19 @@ Page({
         if (errorText) viewState = 'error';
         else if (this._menuLoaded && this._billResult) viewState = bill ? 'menu' : 'opening';
         const syncError = this._billError || (this._menuLoaded && this._menuError ? '菜单暂未更新，请重试' : '');
-        this.setData({ viewState, errorText, syncError });
+        if (viewState === 'menu') this.focusRecommendation();
+        this.showState({ viewState, errorText, syncError, cartPaused: Boolean(this._billError) });
     },
 
-    retry() {
+    async retry() {
+        if (this.data.retrying) return;
+        this.setData({ retrying: true });
         this._conn.start();
-        this.loadMenu(true);
+        try {
+            await Promise.all([this._conn.refresh(), this.loadMenu(true)]);
+        } finally {
+            if (!this._destroyed) this.setData({ retrying: false });
+        }
     },
 
     updateOpeningAmounts() {
@@ -205,73 +336,148 @@ Page({
         this.updateOpeningAmounts();
     },
 
-    filterDishes(currentCat) {
-        const category = (this._categories || []).find((item) => item._id === currentCat);
-        const dishes = this._menu.filter((dish) => !dish.isPot && dish.categoryId === currentCat);
-        if (category && category.sortMode === 'priceAsc') dishes.sort((a, b) => a.price - b.price);
-        if (category && category.sortMode === 'priceDesc') dishes.sort((a, b) => b.price - a.price);
-        this.setData({ dishes, currentCat });
+    filterDishes(currentCat, scroll = {}) {
+        const categories = this._categories || [];
+        let category = categories.find((item) => item._id === currentCat);
+        if (!category && categories.length) {
+            currentCat = ALL_DISHES;
+            category = categories[0];
+            this._dishScroll = 0;
+            this._restoredMenuScroll = undefined;
+            this._dishLimit = DISH_PAGE_SIZE;
+            scroll = { ...scroll, dishScrollTop: 0, dishScrollTarget: 'dishes-' + ALL_DISHES };
+        }
+        const selected = currentCat === ALL_DISHES ? categories.slice(1) : category ? [category] : [];
+        const query = scroll.searchQuery === undefined ? this.data.searchQuery : scroll.searchQuery;
+        const words = fmt.menuSearchText(query).split(/[\s、,]+/).filter(Boolean);
+        this._matches = selected.flatMap((group) => {
+            const items = this._menu.filter((dish) => {
+                if (dish.isPot || dish.categoryId !== group._id) return false;
+                return !words.length || fmt.matchesDishName(dish, words);
+            });
+            if (group.sortMode === 'priceAsc') items.sort((a, b) => a.price - b.price);
+            if (group.sortMode === 'priceDesc') items.sort((a, b) => b.price - a.price);
+            return items;
+        });
+        const focus = scroll.focusedDishId ? this._matches.findIndex((dish) => dish._id === scroll.focusedDishId) : -1;
+        this._dishLimit = Math.max(this._dishLimit, focus + 1);
+        const categoryName = category && (category.title || category.name) || '全部菜品';
+        const categoryTitle = !words.length ? categoryName
+            : currentCat === ALL_DISHES ? '搜索结果' : categoryName + ' · 搜索结果';
+        this.setData({
+            ...this.dishPage(), currentCat, categoryTitle,
+            canSearchAll: words.length > 0 && currentCat !== ALL_DISHES,
+            ...scroll,
+        });
+    },
+
+    dishPage() {
+        return {
+            dishes: this._matches.slice(0, this._dishLimit),
+            dishTotal: this._matches.length,
+            hasMoreDishes: this._matches.length > this._dishLimit,
+        };
+    },
+
+    showMoreDishes() {
+        if (!this.data.hasMoreDishes) return;
+        this._dishLimit = Math.min(this._dishLimit + DISH_PAGE_SIZE, this._matches.length);
+        this.setData(this.dishPage());
+    },
+
+    focusRecommendation() {
+        if (!this._requestedDish) return;
+        const dish = this._menu.find((item) => item._id === this._requestedDish && !item.isPot && !item.soldOut);
+        this._requestedDish = '';
+        if (!dish) {
+            customer.toast('这道推荐菜暂不可点');
+            return;
+        }
+        this._searchOrigin = undefined;
+        this._restoredMenuScroll = undefined;
+        this._dishScroll = 0;
+        this._dishLimit = DISH_PAGE_SIZE;
+        this.filterDishes(dish.categoryId, {
+            searchQuery: '', focusedDishId: dish._id, dishScrollTop: 0, dishScrollTarget: 'dish-card-' + dish._id,
+        });
+    },
+
+    inputSearch(event) { this.updateSearch(event.detail.value); },
+    clearSearch() { this.updateSearch(''); },
+
+    updateSearch(query) {
+        const before = Boolean(fmt.menuSearchText(this.data.searchQuery));
+        const searching = Boolean(fmt.menuSearchText(query));
+        let currentCat = this.data.currentCat;
+        let scrollTop = 0;
+        let limit = DISH_PAGE_SIZE;
+        if (searching && !before) {
+            this._searchOrigin = { categoryId: currentCat, scrollTop: this._dishScroll, limit: this._dishLimit };
+            currentCat = ALL_DISHES;
+        } else if (before && !searching && this._searchOrigin) {
+            const origin = this._searchOrigin;
+            if (this._categories && this._categories.some((group) => group._id === origin.categoryId)) {
+                currentCat = origin.categoryId;
+                scrollTop = origin.scrollTop;
+                limit = origin.limit;
+            }
+            this._searchOrigin = undefined;
+        }
+        this._dishScroll = scrollTop;
+        this._dishLimit = limit;
+        this.filterDishes(currentCat, {
+            searchQuery: query, focusedDishId: '', dishScrollTop: scrollTop, dishScrollTarget: scrollTop ? '' : 'dishes-' + currentCat,
+        });
     },
 
     switchCategory(event) {
         const currentCat = event.currentTarget.dataset.id;
         if (currentCat === this.data.currentCat) return;
-        this.filterDishes(currentCat);
+        this._dishScroll = 0;
+        this._dishLimit = DISH_PAGE_SIZE;
+        this.filterDishes(currentCat, { focusedDishId: '', dishScrollTop: 0, dishScrollTarget: 'dishes-' + currentCat });
+    },
+
+    menuScroll(event) { this._dishScroll = event.detail.scrollTop; },
+
+    onDishPhotoError(event) {
+        const { id, photo } = event.currentTarget.dataset;
+        this.setData({ failedPhotos: { ...this.data.failedPhotos, [id]: photo } });
+    },
+
+    viewDish(event) {
+        const dish = this._menu.find((item) => item._id === event.currentTarget.dataset.id);
+        if (!dish || this.data.specSaving) return;
+        this.showDishSpec(dish);
     },
 
     addDish(event) {
         const dish = this._menu.find((item) => item._id === event.currentTarget.dataset.id);
-        if (!dish || dish.soldOut || this.data.starting) return;
+        if (!dish || dish.soldOut || this.data.starting || this.data.cartPaused || this.data.busyDishes[dish._id]) return;
         if (dish.hasOptions) {
             if (this.data.specSaving) {
                 customer.toast('正在添加所选菜品');
                 return;
             }
-            const groups = options.buildGroups(dish);
-            this.setData({ specDish: dish, specGroups: groups, specQty: 1, specError: '', showSpec: true });
-            this.updateSpecPrice();
+            this.showDishSpec(dish);
             return;
         }
         this.addSelection(options.selection(dish, [], 1));
     },
 
-    selectOption(event) {
-        if (this.data.specSaving) return;
-        const { group, item } = event.currentTarget.dataset;
-        const groups = options.choose(this.data.specGroups, Number(group), Number(item));
-        if (groups === this.data.specGroups) {
-            this.setData({ specError: '已达到此规格的可选上限' });
-            return;
-        }
-        this.setData({ specGroups: groups, specError: '' });
-        this.updateSpecPrice();
-    },
-
-    changeSpecQty(event) {
-        if (this.data.specSaving) return;
-        const specQty = Math.max(1, Math.min(99, this.data.specQty + Number(event.currentTarget.dataset.delta)));
-        this.setData({ specQty });
-        this.updateSpecPrice();
-    },
-
-    updateSpecPrice() {
-        const data = this.data;
-        const selected = options.selection(data.specDish, data.specGroups, data.specQty);
-        this.setData({ specPriceText: fmt.yuan(selected.subtotal) });
+    showDishSpec(dish) {
+        const specDish = dish.image && this.data.failedPhotos[dish._id] === dish.image ? { ...dish, image: '' } : dish;
+        this.setData({ specDish, specError: '', showSpec: true });
     },
 
     closeSpec() { this.setData({ showSpec: false, specError: '' }); },
 
-    async confirmOption() {
-        const data = this.data;
-        if (!data.specDish || !data.showSpec || data.specSaving) return;
-        const invalid = options.invalidGroup(data.specGroups);
-        if (invalid) {
-            this.setData({ specError: `${invalid.name} ${invalid.range}` });
-            return;
-        }
+    async confirmOption(event) {
+        const { specDish, showSpec, specSaving, cartPaused } = this.data;
+        const line = event.detail.line;
+        if (!specDish || !showSpec || specSaving || cartPaused || specDish.soldOut || !line || line.dishId !== specDish._id) return;
         this.setData({ specSaving: true, specError: '' });
-        const failure = await this.addSelection(options.selection(data.specDish, data.specGroups, data.specQty), true);
+        const failure = await this.addSelection(line, true);
         if (this._destroyed) return;
         const showError = Boolean(failure && this.data.showSpec);
         this.setData({ specSaving: false, showSpec: showError, specError: showError ? failure : '' });
@@ -292,23 +498,43 @@ Page({
             return;
         }
         if (this.data.viewState !== 'menu') return;
+        return this.writeDish(
+            line.dishId,
+            { item: { dishId: line.dishId, qty: line.qty, specOptions: line.specOptions }, delta: line.qty },
+            fromSpec,
+        );
+    },
+
+    removeDish(event) {
+        const id = event.currentTarget.dataset.id;
+        const bill = this._billResult && this._billResult.bill;
+        const line = bill && (bill.cart || []).find((item) => item.dishId === id && !(item.specOptions || []).length);
+        if (!line) return;
+        return this.writeDish(id, { item: { key: line.key }, delta: -1 });
+    },
+
+    async writeDish(id, payload, fromSpec) {
+        if (this.data.viewState !== 'menu' || this.data.cartPaused || this.data.busyDishes[id]) return '请稍等同步完成后重试';
+        this.setData({ busyDishes: { ...this.data.busyDishes, [id]: true }, menuEditsPending: true });
         let result;
         try {
-            result = await this._conn.write('bill.cart', {
-                item: { dishId: line.dishId, qty: line.qty, specOptions: line.specOptions },
-                delta: line.qty,
-            });
+            result = await this._conn.write('bill.cart', payload);
         } catch (error) {
             result = { error };
+        } finally {
+            if (!this._destroyed) {
+                const busyDishes = { ...this.data.busyDishes };
+                delete busyDishes[id];
+                this.setData({ busyDishes, menuEditsPending: Object.keys(busyDishes).length > 0 });
+            }
         }
         if (this._destroyed) return;
         if (result.error) {
             const message = customer.failureText(result.error);
-            if (!fromSpec) customer.toast(message);
-            this.loadMenu(true);
+            if (result.error.code === 'NETWORK') this.onBillError(message);
+            else this.loadMenu(true);
+            if (!fromSpec && result.error.code !== 'NETWORK') customer.toast(message);
             return message;
-        } else {
-            wx.showToast({ title: '已加入购物车', icon: 'success', duration: 1100 });
         }
     },
 
@@ -324,7 +550,7 @@ Page({
     },
 
     async startDining() {
-        if (this.data.starting || this.data.viewState !== 'opening') return;
+        if (this.data.starting || this.data.viewState !== 'opening' || this.data.cartPaused) return;
         if (!this._pots.length) {
             customer.toast('请选择至少一份锅底');
             return;
@@ -350,22 +576,29 @@ Page({
         }
     },
 
-    goCart() {
-        if (!this.data.billId) return;
-        this.navigate(customer.route('cart', this.data.tableCode, this.data.billId));
-    },
-
-    goOrders() {
-        if (!this.data.billId) return;
-        this.navigate(customer.route('orders', this.data.tableCode, this.data.billId));
-    },
-
-    goProfile() { this.navigate('/pages/profile/profile'); },
-
-    navigate(url) {
-        if (this._navigating) return;
+    goSubmit() {
+        const { viewState, tableCode, billId, cartCount, cartHasUnavailable, cartPaused, menuEditsPending, pendingSubmission } = this.data;
+        const canSubmit = viewState === 'menu' && !cartPaused && !menuEditsPending && (cartCount || cartHasUnavailable);
+        if (this._navigating || !billId || (!pendingSubmission && !canSubmit)) return;
+        if (pendingSubmission && !submission.get(billId) && !canSubmit) {
+            customer.openOrders(tableCode, billId);
+            return;
+        }
         this._navigating = true;
         wx.navigateTo({
+            url: customer.route('cart', tableCode, billId),
+            fail: () => {
+                this._navigating = false;
+                if (!this._destroyed) customer.toast('暂时无法打开确认页，请重试');
+            },
+        });
+    },
+
+    goOrderEntry() { this.switchTab('/pages/order-entry/order-entry'); },
+    switchTab(url) {
+        if (this._navigating) return;
+        this._navigating = true;
+        wx.switchTab({
             url,
             fail: () => {
                 this._navigating = false;
@@ -375,6 +608,12 @@ Page({
     },
 
     blockTouchMove() {},
-    toggleActivity() { this.setData({ showActivity: !this.data.showActivity }); },
-    scanAgain: customer.scanAgain,
+    toggleFees() { this.setData({ showFees: !this.data.showFees }); },
+    closeFees() { this.setData({ showFees: false }); },
+    scanAgain() {
+        customer.scanAgain(url => wx.redirectTo({
+            url,
+            fail: () => customer.toast('暂时无法打开桌台，请重试'),
+        }), this._requestedDish);
+    },
 });

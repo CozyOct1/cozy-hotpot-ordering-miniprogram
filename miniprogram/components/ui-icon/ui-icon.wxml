@@ -1,0 +1,4 @@
+<view class="ui-glyph" aria-hidden="{{true}}">
+    <image class="ui-glyph-atlas" src="/images/ui/symbols-{{tone}}.png" mode="scaleToFill"
+           style="left: {{left}}%; top: {{top}}%;" aria-hidden="{{true}}" />
+</view>

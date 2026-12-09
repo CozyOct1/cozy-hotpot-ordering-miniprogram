@@ -15,14 +15,18 @@ function lines(items) {
 function decorate(bill) {
     if (!bill) return null;
     const activePots = new Set((bill.pots || []).map((line) => line._id));
-    const batches = (bill.batches || []).map((batch) => ({
-        ...batch,
-        kindText: batch.kind === 'staff' && batch.purpose === 'pot' ? '店员加锅' : (BATCH_KIND_NAMES[batch.kind] || '点菜'),
-        statusText: BATCH_NAMES[batch.status] || '待接单',
-        timeText: fmt.shortTime(batch.createdAt),
-        canCancel: batch.status === 'pending' && [...activePots].some((id) => !(batch.items || []).some((line) => line._id === id)),
-        items: lines(batch.items),
-    }));
+    const batches = (bill.batches || []).map((batch) => {
+        const isCustom = batch.kind === 'staff' && batch.purpose === 'custom';
+        const staffPot = batch.kind === 'staff' && batch.purpose === 'pot';
+        return {
+            ...batch, isCustom,
+            kindText: isCustom ? '商家添加' : (staffPot ? '店员加锅' : (BATCH_KIND_NAMES[batch.kind] || '点菜')),
+            statusText: isCustom && batch.status === 'accepted' ? '已入账' : (BATCH_NAMES[batch.status] || '待接单'),
+            timeText: fmt.shortTime(batch.createdAt),
+            canCancel: batch.status === 'pending' && [...activePots].some((id) => !(batch.items || []).some((line) => line._id === id)),
+            items: lines(batch.items),
+        };
+    });
     const received = bill.received !== undefined ? bill.received : bill.settlement && bill.settlement.received;
     const reason = bill.reason || (bill.settlement && bill.settlement.reason) || '';
     const events = (bill.events || []).slice().reverse().map((event) => ({

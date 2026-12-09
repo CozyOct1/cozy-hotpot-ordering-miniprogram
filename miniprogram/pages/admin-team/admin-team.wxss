@@ -2,13 +2,19 @@
 
 .team-page { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }
 .invite-panel { display: grid; gap: 16rpx; }
-.invite-card { display: grid; gap: 8rpx; padding: 16rpx; background: var(--bg, #fff7f8); border-radius: var(--radius-control, 16rpx); }
-.invite-code { font-size: 39rpx; letter-spacing: 4rpx; font-weight: 750; color: var(--accent, #ad244e); overflow-wrap: break-word; }
-.team-actions { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.team-actions button { flex: 1; width: auto; }
+.team-section-heading { display: flex; align-items: center; gap: 8rpx; }
+.invite-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8rpx; padding: 12rpx 14rpx; background: var(--surface-muted); border-radius: var(--radius-control, 16rpx); }
+.invite-card-info { display: grid; flex: 1 1 165rpx; min-width: 0; gap: 4rpx; overflow-wrap: anywhere; }
+.invite-card-title { font-weight: 650; }
+.invite-create { width: 100%; }
+.team-actions { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4rpx; margin-left: auto; }
+.team-actions .merchant-button { width: auto; padding-inline: 12rpx; }
+.team-actions .invite-cancel { min-width: 44px; color: var(--muted); }
 .member-list { padding-block: 4rpx; }
-.member { display: flex; align-items: center; gap: 12rpx; padding: 18rpx 0; }
-.member + .member { border-top: 1rpx solid var(--line, #efdee4); }
+.member { display: flex; align-items: center; gap: 14rpx; padding: 12rpx 0; }
+.member + .member { border-top: 1rpx solid var(--line); }
+.member-symbol { display: grid; place-items: center; flex-shrink: 0; width: 64rpx; height: 64rpx; border-radius: 50%; background: var(--surface-muted); }
+.member-owner { background: var(--accent-soft); }
 .member-info { display: grid; flex: 1; min-width: 0; gap: 4rpx; }
 .member-name { font-size: 30rpx; font-weight: 700; overflow-wrap: break-word; }
-.member button { flex-shrink: 0; }
+.member button.member-permissions { width: auto; flex-shrink: 0; white-space: nowrap; }

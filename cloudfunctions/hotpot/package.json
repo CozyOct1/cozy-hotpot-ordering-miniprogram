@@ -1,6 +1,6 @@
 {
   "name": "hotpot",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "小火锅点餐云端业务入口",
   "main": "index.js",
   "dependencies": {

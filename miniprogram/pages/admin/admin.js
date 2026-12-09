@@ -1,6 +1,7 @@
 const app = getApp();
 const store = require('../../utils/store');
 const { decorate } = require('../../utils/merchant-bills');
+const settlementRecovery = require('../../utils/settlement-recovery');
 
 const OWNER_LINKS = {
     dishes: '/pages/admin-dishes/admin-dishes',
@@ -12,12 +13,21 @@ const OWNER_LINKS = {
 const TABLE_REFRESH_MS = 30000;
 const BILL_REFRESH_MS = 4000;
 
+function tablePriority(table) {
+    if (!table.bill) return 2;
+    return table.bill.pendingCount > 0 ? 0 : 1;
+}
+
+function compareTables(first, second) {
+    return tablePriority(first) - tablePriority(second);
+}
+
 Page({
     data: {
         loaded: false,
         role: '',
         name: '',
-        hasOwner: false,
+        joinMode: '',
         identityName: '',
         credential: '',
         busy: false,
@@ -25,16 +35,27 @@ Page({
         identityError: '',
         mode: '',
         tables: [],
+        pendingTables: [],
+        pendingSettlements: [],
         testTables: [],
+        tableFilter: 'all',
         activeCount: 0,
         waitingCount: 0,
         loadedBills: false,
         billError: '',
+        refreshingBills: false,
+    },
+
+    onLoad(options = {}) {
+        const code = typeof options.invite === 'string' ? options.invite.trim().toUpperCase() : '';
+        this.inviteCode = /^[A-F0-9]{10}$/.test(code) ? code : '';
+        this.ownerSetup = options.setup === '1';
     },
 
     async onShow() {
         this.visible = true;
         const visit = this.visit = (this.visit || 0) + 1;
+        this.setData({ loaded: false, refreshingBills: false });
         await app.ready();
         if (this.visit !== visit) return;
         this.setData({ mode: store.getMode() });
@@ -58,18 +79,24 @@ Page({
         const result = await store.service('merchant.status');
         if (!this.visible || this.visit !== visit) return;
         if (result.error) {
-            this.setData({ loaded: true, role: '', identityError: result.error.message, credential: '' });
+            this.setData({ loaded: true, role: '', joinMode: '', identityError: result.error.message, credential: '' });
             return;
         }
         const identity = result.data;
+        let joinMode = '';
+        if (!identity.role) {
+            if (identity.hasOwner && this.inviteCode) joinMode = 'staff';
+            else if (!identity.hasOwner && this.ownerSetup) joinMode = 'owner';
+        }
         this.setData({
             loaded: true,
             role: identity.role || '',
             name: identity.name || '',
-            hasOwner: !!identity.hasOwner,
+            pendingSettlements: settlementRecovery.list(identity),
+            joinMode,
             error: '',
             identityError: '',
-            ...(identity.role ? {} : { tables: [], testTables: [], loadedBills: false }),
+            ...(identity.role ? {} : { tables: [], pendingTables: [], testTables: [], loadedBills: false }),
         });
         if (identity.role) {
             if (this.billRequest && this.billRequest.visit === visit) {
@@ -109,7 +136,7 @@ Page({
                     this.tableCache = null;
                     this.dashboardSnapshot = '';
                     this.setData({
-                        role: '', tables: [], testTables: [], loadedBills: false, identityError: failure.message,
+                        role: '', tables: [], pendingTables: [], testTables: [], loadedBills: false, identityError: failure.message,
                     });
                 } else if (failure.message !== this.data.billError) {
                     this.setData({ billError: failure.message });
@@ -139,10 +166,14 @@ Page({
                 const isTest = bill.table?.isTest === true || bill.tableCode === 'TEST02';
                 (isTest ? testTables : tables).push(row);
             });
+            tables.sort(compareTables);
+            testTables.sort(compareTables);
+            const pendingTables = tables.filter((table) => table.bill && table.bill.pendingCount > 0);
             this.setData({
-                tables, testTables, loadedBills: true, billError: '',
+                tables, testTables, pendingTables,
+                loadedBills: true, billError: '',
                 activeCount: tables.filter((table) => table.bill).length,
-                waitingCount: tables.reduce((sum, table) => sum + (table.bill ? table.bill.pendingCount : 0), 0),
+                waitingCount: pendingTables.reduce((sum, table) => sum + table.bill.pendingCount, 0),
             });
         } catch (error) {
             if (this.visit === visit) this.setData({ billError: error.message || '未能刷新桌账，请重试' });
@@ -164,7 +195,26 @@ Page({
         return { data: { rows }, error: null };
     },
 
-    retryBills() { return this.refreshBills(true); },
+    async retryBills() {
+        if (this.data.refreshingBills) return;
+        const visit = this.visit;
+        this.setData({ refreshingBills: true });
+        try {
+            if (this.billRequest && this.billRequest.visit === visit) await this.billRequest.promise;
+            if (this.visit === visit) await this.refreshBills(true);
+        } finally {
+            if (this.visit === visit) this.setData({ refreshingBills: false });
+        }
+    },
+
+    filterTables(event) {
+        const { filter } = event.currentTarget.dataset;
+        if (filter === 'all' || filter === 'pending') this.setData({ tableFilter: filter });
+    },
+
+    togglePendingTables() {
+        this.setData({ tableFilter: this.data.tableFilter === 'pending' ? 'all' : 'pending' });
+    },
 
     onPullDownRefresh() {
         const operation = this.data.role ? this.refreshBills(true) : this.refreshIdentity();
@@ -175,17 +225,19 @@ Page({
     inputCredential(event) { this.setData({ credential: event.detail.value, error: '' }); },
 
     async connect() {
-        if (this.data.busy) return;
+        const { busy, joinMode } = this.data;
+        if (busy || !joinMode || this.data.role) return;
+        const joining = joinMode === 'staff';
         const name = this.data.identityName.trim();
-        const credential = this.data.credential.trim();
+        const credential = joining ? this.inviteCode : this.data.credential.trim();
         if (!name || !credential) {
-            this.setData({ error: this.data.hasOwner ? '请填写称呼和邀请码' : '请填写称呼和门店设定的管理员口令' });
+            this.setData({ error: joining ? '请填写工作台称呼' : '请填写称呼和门店管理员口令' });
             return;
         }
         this.setData({ busy: true, error: '' });
         const visit = this.visit;
         try {
-            const result = this.data.hasOwner
+            const result = joining
                 ? await store.service('merchant.join', { code: credential, name })
                 : await store.service('merchant.claim', { pin: credential, name });
             if (this.visit !== visit) return;
@@ -193,12 +245,15 @@ Page({
                 this.setData({ error: result.error.message });
                 return;
             }
+            if (joining) this.inviteCode = '';
             this.setData({ credential: '' });
             await this.refreshIdentity();
         } finally {
             this.setData({ busy: false });
         }
     },
+
+    goProfile() { wx.switchTab({ url: '/pages/profile/profile' }); },
 
     openBill(event) {
         const id = event.currentTarget.dataset.id;

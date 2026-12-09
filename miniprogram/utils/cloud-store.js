@@ -9,7 +9,7 @@ const SESSION_EXPIRY_MARGIN_MS = 5000;
 const MENU_TTL_MS = 15000;
 const MENU_WRITES = new Set([
     'merchant.saveCategory', 'merchant.removeCategory', 'merchant.saveDish',
-    'merchant.selloutDish', 'merchant.removeDish', 'merchant.initialize',
+    'merchant.selloutDish', 'merchant.removeDish', 'merchant.initialize', 'merchant.setDishPhoto',
     'category.save', 'category.remove', 'dish.save', 'dish.remove', 'admin.bootstrap',
 ]);
 const menuReads = new Map();

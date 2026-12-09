@@ -1,4 +1,6 @@
 {
-  "navigationBarTitleText": "小火锅点餐",
-  "usingComponents": {}
+  "navigationBarTitleText": "点餐",
+  "usingComponents": {
+    "dish-picker": "/components/dish-picker/dish-picker"
+  }
 }

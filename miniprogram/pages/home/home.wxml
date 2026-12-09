@@ -1,0 +1,57 @@
+<view class="page home">
+  <view class="home-hero">
+    <swiper class="hero-swiper" current="{{slide}}" autoplay="{{visible && !paused}}" interval="5400" duration="320" circular bindchange="changeSlide">
+      <swiper-item wx:for="{{slides}}" wx:key="image">
+        <image class="hero-image" src="{{item.image}}" mode="aspectFill" aria-hidden="{{true}}" />
+        <view class="hero-caption">
+          <text class="hero-title">{{item.title}}</text>
+        </view>
+      </swiper-item>
+    </swiper>
+    <button class="ui-icon-button hero-toggle" aria-label="{{paused ? '继续轮播' : '暂停轮播'}}" bindtap="toggleSlideshow">
+      <view class="hero-toggle-disc" aria-hidden="{{true}}">
+        <ui-icon name="{{paused ? 'play' : 'pause'}}" tone="light" />
+      </view>
+    </button>
+    <view class="hero-dots">
+      <view class="hero-dot-slot" wx:for="{{slides}}" wx:key="image">
+        <button class="hero-dot {{slide === index ? 'is-current' : ''}}" data-index="{{index}}"
+          aria-label="{{(slide === index ? '当前图片，' : '查看') + item.title}}" bindtap="pickSlide"><view /></button>
+      </view>
+    </view>
+  </view>
+
+  <view class="card dine-card">
+    <image class="dine-logo" src="/images/brand-logo.png" aria-hidden="{{true}}" mode="aspectFit" />
+    <text class="title dine-text">堂食点餐</text>
+    <button class="btn-primary dine-action" bindtap="goOrder">
+      <ui-icon name="{{hasTable ? 'arrow-right' : 'scan'}}" tone="light" aria-hidden="{{true}}" />
+      <text>{{hasTable ? '去点餐' : '扫桌码'}}</text>
+    </button>
+  </view>
+
+  <view class="recommendations" wx:if="{{recommendations.length}}">
+    <view class="title section-heading" aria-role="heading">推荐菜品</view>
+    <view class="{{photoRecommendations ? 'recommendation-grid' : 'recommendation-list'}}">
+      <view class="recommendation-item" wx:for="{{recommendations}}" wx:key="id">
+        <button class="recommendation" data-id="{{item.id}}" bindtap="viewDish" aria-label="{{'查看菜品：' + item.name}}">
+          <view class="recommendation-media" aria-hidden="{{true}}">
+            <image wx:if="{{item.image}}" class="recommendation-photo" src="{{item.image}}" mode="aspectFill"
+              data-id="{{item.id}}" data-src="{{item.image}}" binderror="hideBrokenPhoto" lazy-load="{{true}}" />
+            <ui-icon wx:else name="bowl" tone="muted" />
+          </view>
+          <view class="recommendation-label">
+            <text class="recommendation-title">{{item.name}}</text>
+            <view class="recommendation-arrow" aria-hidden="{{true}}"><ui-icon name="chevron-right" tone="muted" /></view>
+          </view>
+        </button>
+      </view>
+    </view>
+  </view>
+  <view wx:elif="{{recommendationsError}}" class="catalog-retry">
+    <text class="subtitle">推荐菜品加载失败</text>
+    <button class="ui-icon-button btn-ghost" aria-label="重新加载推荐菜品" disabled="{{recommendationsLoading}}" bindtap="loadRecommendations">
+      <ui-icon name="refresh" tone="accent" aria-hidden="{{true}}" />
+    </button>
+  </view>
+</view>
