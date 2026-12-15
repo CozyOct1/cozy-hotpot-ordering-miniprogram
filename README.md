@@ -2,7 +2,7 @@
 
 面向单门店的微信扫码点餐与桌账管理小程序。顾客扫桌码后可以一起点菜和加餐，店员在商家工作台接单、调整桌账并记录线下结算。
 
-[用户手册](docs/user-guide.md) · [图文手册 PDF](docs/user-guide.pdf) · [部署说明](docs/deployment.md)
+[用户手册](docs/user-guide.md) · [图文手册 PDF](docs/user-guide.pdf) · [部署说明](docs/deployment.md) · [Windows 开发交接](docs/windows-handoff.md)
 
 <img src="docs/assets/logo.png" alt="小牛火锅点餐 Logo，猫咪抱着火锅" width="96" height="96">
 

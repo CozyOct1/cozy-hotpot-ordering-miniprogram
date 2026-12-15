@@ -1,0 +1,87 @@
+# 小牛火锅点餐 · Windows 开发交接
+
+适用于在新电脑上从 GitHub 接手项目的开发者或 AI 助手。交接基线为 2026-12-15 的 v2.0.0。以实际检出的提交和平台记录为准。
+
+## 第一次接手
+
+使用中文沟通。先确认工作目录和现有改动，再读仓库说明、[图文操作手册](user-guide.pdf)、[手册文字版](user-guide.md)、[部署与验收说明](deployment.md)、根目录和云函数的依赖清单及锁文件。只收到接手任务时，完成本地初始化和测试，报告结果后等待具体需求。
+
+### 在 PowerShell 中准备工作区
+
+需要 Git 和 Node.js 22 或以上版本。先在希望存放项目的父目录执行下列命令。已有仓库时直接进入仓库根目录，跳过克隆。下列命令逐条运行，遇到错误先处理，避免在错误目录执行后续命令。
+
+```powershell
+git --version
+node --version
+npm.cmd --version
+git clone https://github.com/CozyOct1/cozy-hotpot-ordering-miniprogram.git
+Set-Location -LiteralPath .\cozy-hotpot-ordering-miniprogram
+```
+
+在仓库根目录核对来源并初始化。使用 npm.cmd 可避免 PowerShell 对 npm.ps1 的执行策略限制。
+
+```powershell
+git remote -v
+git status --short --branch
+git log -3 --oneline
+npm.cmd ci
+npm.cmd run setup
+npm.cmd test
+git status --short --branch
+```
+
+根目录的 ci 只安装根项目依赖。云函数有独立锁文件，需要本地安装其依赖时执行 `npm.cmd ci --prefix cloudfunctions/hotpot`。setup 从 config/ 模板补齐两个本机文件并保留已有配置。首次初始化后检查这两个文件是否被 Git 忽略。
+
+```powershell
+git check-ignore project.config.json miniprogram/utils/config.local.js
+```
+
+交接基线为 55 项 Node 测试通过，随后商家验证脚本通过。后续版本以实际测试数量为准。若 Windows 报找不到通配符路径，可显式展开文件名，按顺序执行两组测试。
+
+```powershell
+$testFiles = @(Get-ChildItem .\tools\*.test.js | Select-Object -ExpandProperty FullName)
+node --test @testFiles .\tools\ledger-test.js
+if ($LASTEXITCODE -eq 0) { node .\tools\merchant-test.js }
+```
+
+## 从本地测试到真机
+
+| 目标 | 准备方式 | 验收点 |
+| --- | --- | --- |
+| 验证代码 | 运行根目录测试，使用 tools/hotpot-memory-app.js 和 ledger-memory-db.js 等测试工具 | 查看失败项及商家验证结果 |
+| 预览界面 | 在微信开发者工具登录有开发权限的账号，填入获授权的 AppID，导入仓库根目录。首次预览保留空的 ENV_ID 和 HTTP_API_URL | 能看到首页和扫码入口 |
+| 完整演练 | 使用独立测试云环境、演示菜单、测试桌码和测试角色，按部署说明配置 | 两台手机同桌、分批提单、店员接单、改账、线下结算、原码重新开桌 |
+| 生产运维 | 按本次任务授权核对实际 AppID、环境、网关和平台版本 | 分别记录云端部署、微信上传、审核及正式发布结果 |
+
+公开仓库包含内存自动化测试。原开发机的模拟扫码、切换身份预览脚本和截图生成工程仅在原机保存。新电脑直接克隆后，空配置不能演练完整商家流程。若需要离线交互演示，可在独立预览项目中复用内存测试工具，确保测试入口不会进入发布包。
+
+真实菜单、门店配置、原始交接记录、云端备份和原始菜图由门店私下保管。当前经营数据以获授权的云环境为准。已有门店禁止用演示数据覆盖。需要接入时请负责人通过安全渠道配置应用和测试环境权限，密钥只放在相应的安全配置中。GitHub 公开克隆无需沿用原电脑的凭据，推送使用新电脑上有写权限的账号独立认证。
+
+## 业务与代码地图
+
+项目使用微信原生 JavaScript、WXML、WXSS 和 JSON。入口在 miniprogram/app.json 和 app.js，页面在 miniprogram/pages/。移动端保留猫咪火锅标志、暖米白背景和锅红主操作，复用现有组件与图标。
+
+| 流程 | 页面或模块 | 关键行为 |
+| --- | --- | --- |
+| 首页与点餐入口 | home、order-entry | 首页轮播与推荐，未绑桌扫码，已绑桌可继续或换桌 |
+| 开桌与选菜 | index | 核对桌号、人数和锅底规格，左侧分类与搜索，同桌共享待提交清单，桌号旁滚动显示动态 |
+| 确认与订单 | cart、orders | 点金额上拉明细，底部提交保持可用。提交进入确认页，确认提交后进入订单，可继续加菜 |
+| 商家身份 | profile、admin、admin-team | 顾客看不到工作台。服务端验证微信身份和门店角色。邀请卡片一次有效，期限 24 小时 |
+| 接单与结算 | admin-bill | 按批次接单或取消、代点、改份数和锅底。自定义加项仅填名称和金额，顾客可见「商家添加」「已入账」。线下收款后登记实收，差额填原因 |
+| 店主管理 | admin-dishes、admin-tables、admin-settings、admin-history | 菜品分类与配图、桌码、人均费用、历史筛选与导出。新费用从下一次开桌生效 |
+
+客户端从 miniprogram/utils/ 下的 customer-bill.js、state.js、format.js、store.js 和 cloud-store.js 追踪桌号、轮询和请求。断网后先核对原请求结果，参考 submission-recovery.js、custom-item-recovery.js、settlement-recovery.js。
+
+云端入口位于 cloudfunctions/hotpot/。先看 http.js、index.js 和 lib/dispatch.js，再看 ledger.js、ledger-model.js、merchant.js、merchant-catalog.js。历史正式部署使用 HTTPS 网关及 hotpot-http，入口 http.main，项目也支持 hotpot 直连。开发者工具中的模拟器可以访问所配置的正式服务，测试前务必核对目标。
+
+改桌账时同时检查 dining_bills 的 revision、cartRevision，dining_slots 的 generation 和 dining_requests 的幂等回执。金额单位、角色授权和并发校验以服务端代码为准。保留旧订单兼容逻辑。此前的测试账清理已经完成，历史记录不构成新一轮清理授权。
+
+## 已知问题与发布状态
+
+- **普通进入可能恢复旧桌号。** 已在本地复现。v1 留下的 hp_table_code 和 v2 的 hotpot_active_bill 都可能参与恢复。纯净启动没有默认桌号。只有桌号、缺少 billId 时，服务端 customerView 可能按桌位加入后续新账。该问题在交接基线中尚未修改。
+- 若后续要求修复，区分主动扫码和普通启动。建议普通启动只恢复本人仍参与的同一笔有效用餐，失效旧绑定回到扫码入口。区分网络失败与确定失效，保留原订单查询及待确认请求。覆盖首次扫码未开桌、冷热启动、换桌、旧版缓存、同桌下一轮客人和迟到响应。
+- v2.0.0 业务提交为 abd2205，图文手册提交为 35e275e。此前已验证微信代码包上传成功。正式版本号、审核结果和桌码目标版本需在获授权的平台核实。GitHub 提交记录不能证明微信已正式发布。
+
+## 后续协作
+
+每次先判断用户是在讨论、排查还是要求实施。保留现有工作区改动，提交前检查暂存差异及隐私文件。操作流程调整时同步维护两版手册。交付时说明变更、实际测试、环境限制和剩余事项。首次接手请报告当前分支与提交、测试结果、能演练的范围、需要补齐的权限，以及旧桌号问题是否仍存在。
