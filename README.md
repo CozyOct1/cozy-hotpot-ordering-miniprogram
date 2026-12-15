@@ -2,7 +2,7 @@
 
 面向单门店的微信扫码点餐与桌账管理小程序。顾客扫桌码后可以一起点菜和加餐，店员在商家工作台接单、调整桌账并记录线下结算。
 
-[用户手册](docs/user-guide.md) · [图文手册 PDF](docs/user-guide.pdf) · [部署说明](docs/deployment.md) · [Windows 开发交接](docs/windows-handoff.md)
+[用户手册](docs/user-guide.md) · [图文手册 PDF](docs/user-guide.pdf) · [部署说明](docs/deployment.md) · [本地预览环境](docs/local-preview.md) · [Windows 开发交接](docs/windows-handoff.md)
 
 <img src="docs/assets/logo.png" alt="小牛火锅点餐 Logo，猫咪抱着火锅" width="96" height="96">
 
@@ -67,6 +67,8 @@ HTTPS 入口为 `http.main`，微信云函数直连入口为 `index.main`。两�
 npm test
 ```
 
+本地交互预览可在不连接正式云环境的情况下完整演练顾客点餐与商家工作台：`npm run preview`（Windows 也可双击 `preview.cmd`）会启动 `127.0.0.1` 内存服务并生成隔离副本 `.local/preview/`，支持模拟扫码、切换顾客/店员/店主身份、接单、改账、结算、管理门店数据与重置测试数据。详见[本地预览环境](docs/local-preview.md)。
+
 体验版验收时，用两部手机扫同一张测试桌码，核对桌账与购物车同步，再完成发菜、接单、结算和用原码重新开桌。用顾客和店员身份分别检查商家数据的可见范围。[真机验收步骤](docs/deployment.md#发布验证)
 
 ## 项目结构
@@ -76,5 +78,5 @@ npm test
 | [`miniprogram/`](miniprogram/) | 小程序页面、组件、资源和客户端数据层 |
 | [`cloudfunctions/hotpot/`](cloudfunctions/hotpot/) | 云函数入口、业务规则和数据访问 |
 | [`config/`](config/) | 开发者工具和客户端配置模板 |
-| [`tools/`](tools/) | 本地初始化、自动化测试和资源脚本 |
+| [`tools/`](tools/) | 本地初始化、自动化测试、本地交互预览和资源脚本 |
 | [`docs/`](docs/) | 用户手册、部署指南和文档资源 |

@@ -1,0 +1,11 @@
+.preview-scan { padding: 32rpx; }
+.preview-scan-badge { display: inline-block; padding: 6rpx 18rpx; font-size: 22rpx; color: #a83328; background: #f7e6df; border-radius: 999rpx; }
+.preview-scan-title { margin-top: 24rpx; font-size: 44rpx; font-weight: 700; color: #2a221e; }
+.preview-scan-tip { margin-top: 12rpx; font-size: 26rpx; line-height: 1.6; color: #6f5d54; }
+.preview-scan-list { margin-top: 32rpx; padding: 20rpx; display: flex; flex-direction: column; align-items: stretch; gap: 20rpx; box-sizing: border-box; }
+.preview-scan-item { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; box-sizing: border-box; margin: 0; padding: 24rpx 28rpx; text-align: left; background: #fffcf7; border: 1rpx solid #e6dacd; border-radius: 20rpx; line-height: 1.5; }
+.preview-scan-item::after { border: none; }
+.preview-scan-item-title { display: block; width: 100%; font-size: 30rpx; font-weight: 600; color: #2a221e; }
+.preview-scan-item-desc { display: block; width: 100%; margin-top: 6rpx; font-size: 24rpx; color: #6f5d54; }
+.preview-scan-cancel { display: block; width: 100%; box-sizing: border-box; margin: 8rpx 0 0; padding: 20rpx; font-size: 28rpx; color: #6f5d54; background: transparent; border: none; line-height: 1.5; }
+.preview-scan-cancel::after { border: none; }

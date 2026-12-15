@@ -6,13 +6,14 @@ const { memoryDb } = require('./ledger-memory-db');
 const seed = require('../miniprogram/utils/seed');
 
 const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex');
+const TEST_ENVIRONMENT = {
+    WECHAT_APP_ID: 'wx0000000000000000',
+    WECHAT_APP_SECRET: 'test-only-wechat-placeholder',
+    HOTPOT_SESSION_SECRET: 'test-only-session-placeholder-with-over-32-bytes',
+};
 
 function createHttpTransport(testContext, handler, qrCalls) {
-    const environment = {
-        WECHAT_APP_ID: 'wx0000000000000000',
-        WECHAT_APP_SECRET: 'test-only-wechat-placeholder',
-        HOTPOT_SESSION_SECRET: 'test-only-session-placeholder-with-over-32-bytes',
-    };
+    const environment = TEST_ENVIRONMENT;
     const prior = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
     Object.assign(process.env, environment);
     testContext.after(() => {
@@ -139,4 +140,4 @@ function createMemoryApp(initial = {}, { httpTest, ...dbOptions } = {}) {
     };
 }
 
-module.exports = { createMemoryApp };
+module.exports = { createMemoryApp, TEST_ENVIRONMENT };

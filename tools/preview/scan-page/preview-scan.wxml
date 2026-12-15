@@ -1,0 +1,12 @@
+<view class="page preview-scan">
+  <view class="preview-scan-badge">本地预览 · 仅测试副本</view>
+  <view class="preview-scan-title">模拟扫码</view>
+  <view class="preview-scan-tip">选择要模拟扫描的桌码，替代模拟器相机扫码。</view>
+  <view class="card preview-scan-list">
+    <button wx:for="{{tables}}" wx:key="code" class="preview-scan-item" data-code="{{item.code}}" bindtap="choose">
+      <view class="preview-scan-item-title">{{item.title}}</view>
+      <view class="preview-scan-item-desc">{{item.desc}}</view>
+    </button>
+    <button class="preview-scan-cancel" bindtap="cancel">取消扫码</button>
+  </view>
+</view>
