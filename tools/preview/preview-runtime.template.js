@@ -29,6 +29,7 @@ function previewRequest(pathname, data, done) {
 
 function resetClientState(identity) {
     try { wx.removeStorageSync('hotpot_active_bill'); } catch (error) { /* ignore */ }
+    try { wx.removeStorageSync('hp_table_code'); } catch (error) { /* ignore */ }
     const state = require('./state');
     state.setTableCode('');
     state.clearCart();

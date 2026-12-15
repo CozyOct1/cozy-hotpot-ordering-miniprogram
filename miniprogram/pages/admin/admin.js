@@ -2,6 +2,7 @@ const app = getApp();
 const store = require('../../utils/store');
 const { decorate } = require('../../utils/merchant-bills');
 const settlementRecovery = require('../../utils/settlement-recovery');
+const alerts = require('../../utils/merchant-alerts');
 
 const OWNER_LINKS = {
     dishes: '/pages/admin-dishes/admin-dishes',
@@ -44,6 +45,8 @@ Page({
         loadedBills: false,
         billError: '',
         refreshingBills: false,
+        liveAlert: '',
+        liveAlertBillId: '',
     },
 
     onLoad(options = {}) {
@@ -79,10 +82,14 @@ Page({
         const result = await store.service('merchant.status');
         if (!this.visible || this.visit !== visit) return;
         if (result.error) {
+            this.resetAlerts();
             this.setData({ loaded: true, role: '', joinMode: '', identityError: result.error.message, credential: '' });
             return;
         }
         const identity = result.data;
+        const identityKey = (identity.role || '') + '|' + (identity.name || '');
+        if (!identity.role || (this.alertIdentity && this.alertIdentity !== identityKey)) this.resetAlerts();
+        this.alertIdentity = identityKey;
         let joinMode = '';
         if (!identity.role) {
             if (identity.hasOwner && this.inviteCode) joinMode = 'staff';
@@ -135,6 +142,7 @@ Page({
                     this.timer = null;
                     this.tableCache = null;
                     this.dashboardSnapshot = '';
+                    this.resetAlerts();
                     this.setData({
                         role: '', tables: [], pendingTables: [], testTables: [], loadedBills: false, identityError: failure.message,
                     });
@@ -146,6 +154,7 @@ Page({
             const cloudTables = tablesResult.data;
             if (!cache) this.tableCache = { tables: cloudTables, until: Date.now() + TABLE_REFRESH_MS };
             const bills = billsResult.data.rows || [];
+            this.notifyNewOrders(bills, cloudTables);
             const snapshot = JSON.stringify([
                 cloudTables.map(({ _id, name, displayCode, enabled }) => [_id, name, displayCode, enabled]),
                 bills.map(({ _id, revision, pendingCount, total, persons }) => [_id, revision, pendingCount, total, persons]),
@@ -178,6 +187,33 @@ Page({
         } catch (error) {
             if (this.visit === visit) this.setData({ billError: error.message || '未能刷新桌账，请重试' });
         }
+    },
+
+    resetAlerts() {
+        alerts.resetTracker(this.alertTracker);
+        this.alertIdentity = '';
+        if (this.data.liveAlert || this.data.liveAlertBillId) this.setData({ liveAlert: '', liveAlertBillId: '' });
+    },
+
+    notifyNewOrders(bills, cloudTables) {
+        if (!this.alertTracker) this.alertTracker = alerts.createTracker();
+        const labels = new Map((cloudTables || []).map((table) => [table.code, table.name || table.displayCode || table.code]));
+        const active = bills.filter((bill) => (!bill.status || bill.status === 'open')
+            && !(bill.table && bill.table.isTest === true) && bill.tableCode !== 'TEST02')
+            .map((bill) => ({
+                ...bill,
+                tableLabel: labels.get(bill.tableCode)
+                    || (bill.table && (bill.table.name || bill.table.displayCode)) || bill.tableCode || '',
+            }));
+        const fresh = alerts.trackBills(this.alertTracker, active);
+        if (!fresh.length) return;
+        const message = alerts.describeAlerts(fresh);
+        this.setData({ liveAlert: message, liveAlertBillId: fresh[fresh.length - 1].billId });
+        alerts.announce(message);
+    },
+
+    dismissAlert() {
+        this.setData({ liveAlert: '', liveAlertBillId: '' });
     },
 
     async openBills(visit) {

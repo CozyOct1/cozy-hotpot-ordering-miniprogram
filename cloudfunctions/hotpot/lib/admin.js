@@ -112,7 +112,7 @@ async function qrcode(p, ctx, cloud) {
         const res = await cloud.openapi.wxacode.getUnlimited({
             scene: scene,
             page: 'pages/index/index',
-            width: 280,
+            width: 640,
             checkPath: false,
             // 官方默认正式版：未发布时生成的桌码扫码打不开。
             // 联调期设 QR_ENV_VERSION=trial，正式发布后改为 release 或删除。

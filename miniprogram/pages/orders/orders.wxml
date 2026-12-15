@@ -5,6 +5,7 @@
     <view wx:if="{{connectionError && billId}}" class="orders-notice" aria-role="alert">
         <ui-icon name="warning" tone="muted" aria-hidden="{{true}}" />
         <text>{{connectionError}}</text>
+        <button wx:if="{{definitiveError}}" class="btn-ghost btn-small" bindtap="goOrderEntry"><text>去点餐</text></button>
     </view>
     <view wx:if="{{submissionNotice}}" class="submission-notice" aria-role="status">
         <ui-icon name="check" tone="accent" aria-hidden="true" />
@@ -16,7 +17,10 @@
     <view wx:elif="{{connectionError && !billId}}" class="card orders-empty" aria-role="alert">
         <text class="title">订单加载失败</text>
         <text class="subtitle">{{connectionError}}</text>
-        <button class="btn-primary btn-small orders-retry" bindtap="refreshOrders">
+        <button wx:if="{{definitiveError}}" class="btn-primary btn-small orders-retry" bindtap="goOrderEntry">
+            <ui-icon name="bowl" tone="light" aria-hidden="{{true}}" /><text>去点餐</text>
+        </button>
+        <button wx:else class="btn-primary btn-small orders-retry" bindtap="refreshOrders">
             <ui-icon name="refresh" tone="light" aria-hidden="{{true}}" /><text>重试</text>
         </button>
     </view>

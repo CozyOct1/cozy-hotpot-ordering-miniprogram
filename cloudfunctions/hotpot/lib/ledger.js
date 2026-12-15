@@ -11,6 +11,10 @@ const REQUESTS = 'dining_requests';
 const OPEN = 'open';
 const TABLE_ENDED = '这一桌已结束，请重新扫描桌码';
 
+function requireScanIntent() {
+    return process.env.HOTPOT_REQUIRE_SCAN_INTENT === '1';
+}
+
 let setup;
 
 class MenuError extends BusinessError {}
@@ -62,13 +66,13 @@ function saveBill(reader, bill) {
 
 function tableCodeOf(p) {
     const code = core.cleanText(p.tableCode, 20);
-    if (!core.isTableCodeValid(code) || code !== p.tableCode) throw new BusinessError('桌号无效，请重新扫描桌码');
+    if (!core.isTableCodeValid(code) || code !== p.tableCode) throw new BusinessError('桌号无效，请重新扫描桌码', 'INVALID_TABLE');
     return code;
 }
 
 function billIdOf(p) {
     const id = String(p.billId || '');
-    if (!/^bill_[0-9a-f]{24}$/.test(id)) throw new BusinessError('桌账编号不正确');
+    if (!/^bill_[0-9a-f]{24}$/.test(id)) throw new BusinessError('桌账编号不正确', 'INVALID_BILL');
     return id;
 }
 
@@ -103,12 +107,12 @@ function ensureMember(bill, key) {
 
 async function loadTable(code) {
     const table = await store.getTable(code);
-    if (!table) throw new BusinessError('桌号不存在，请核对桌贴');
+    if (!table) throw new BusinessError('桌号不存在，请核对桌贴', 'TABLE_NOT_FOUND');
     return table;
 }
 
 function requireEnabled(table) {
-    if (!table || table.enabled === false || table.archived === true) throw new BusinessError('这张桌台已停用');
+    if (!table || table.enabled === false || table.archived === true) throw new BusinessError('这张桌台已停用', 'TABLE_DISABLED');
 }
 
 function customerData(table, bill, key, other = {}) {
@@ -130,15 +134,17 @@ async function customerView(p, ctx) {
     const billId = boundId || (slot && slot.billId);
     if (!billId) {
         requireEnabled(table);
+        if (requireScanIntent() && p.intent !== 'scan') throw new BusinessError('请重新扫描桌码', 'SCAN_REQUIRED');
         return core.success(customerData(table, null, key, { fees: await rates(db), openToken: slot && slot.generation || 0 }));
     }
+    if (!boundId && requireScanIntent() && p.intent !== 'scan') throw new BusinessError('请重新扫描桌码', 'SCAN_REQUIRED');
     const bill = await read(db, BILLS, billId);
-    if (!bill || bill.tableCode !== code) throw new BusinessError(TABLE_ENDED);
+    if (!bill || bill.tableCode !== code) throw new BusinessError(TABLE_ENDED, 'TABLE_ENDED');
     if (findMember(bill, key)) return core.success(customerData(table, bill, key));
-    if (boundId || bill.status !== OPEN) throw new BusinessError(TABLE_ENDED);
+    if (boundId || bill.status !== OPEN) throw new BusinessError(TABLE_ENDED, 'TABLE_ENDED');
     return transaction(async (tx) => {
         const current = await read(tx, BILLS, billId);
-        if (!current || current.status !== OPEN) throw new BusinessError(TABLE_ENDED);
+        if (!current || current.status !== OPEN) throw new BusinessError(TABLE_ENDED, 'TABLE_ENDED');
         if (!findMember(current, key)) {
             ensureMember(current, key);
             await saveBill(tx, current);
@@ -198,6 +204,7 @@ async function customerOpen(p, ctx) {
     const key = customerKey(ctx);
     const request = requestKey(p, code, 'open', key);
     const tableRef = await loadTable(code);
+    if (requireScanIntent() && p.intent !== 'scan') throw new BusinessError('请重新扫描桌码', 'SCAN_REQUIRED');
     return transaction(async (tx) => {
         const now = Date.now();
         const table = await read(tx, 'tables', tableRef._id);
@@ -206,10 +213,10 @@ async function customerOpen(p, ctx) {
         requireEnabled(table);
         const slot = await read(tx, SLOTS, code);
         const generation = slot && slot.generation || 0;
-        if (!Number.isSafeInteger(p.openToken) || p.openToken !== generation) throw new BusinessError(TABLE_ENDED);
+        if (!Number.isSafeInteger(p.openToken) || p.openToken !== generation) throw new BusinessError(TABLE_ENDED, 'TABLE_ENDED');
         if (slot && slot.billId) {
             const bill = await read(tx, BILLS, slot.billId);
-            if (!bill || bill.status !== OPEN) throw new BusinessError(TABLE_ENDED);
+            if (!bill || bill.status !== OPEN) throw new BusinessError(TABLE_ENDED, 'TABLE_ENDED');
             if (!findMember(bill, key)) {
                 ensureMember(bill, key);
                 await saveBill(tx, bill);
@@ -260,13 +267,13 @@ function mutateCustomer(action, run) {
         const request = requestKey(p, billId, action, key);
         return transaction(async (tx) => {
             const bill = await read(tx, BILLS, billId);
-            if (!bill || bill.tableCode !== code || !findMember(bill, key)) throw new BusinessError(TABLE_ENDED);
+            if (!bill || bill.tableCode !== code || !findMember(bill, key)) throw new BusinessError(TABLE_ENDED, 'TABLE_ENDED');
             const saved = await read(tx, REQUESTS, request);
             if (saved) {
                 const receipt = saved.batchId ? { batchId: saved.batchId } : {};
                 return core.success(customerData(bill.table, bill, key, receipt));
             }
-            if (bill.status !== OPEN) throw new BusinessError(TABLE_ENDED);
+            if (bill.status !== OPEN) throw new BusinessError(TABLE_ENDED, 'TABLE_ENDED');
             const now = Date.now();
             const actor = findMember(bill, key).label;
             const reply = await run({ p, bill, actor, now, tx });
@@ -411,11 +418,16 @@ async function merchantDetail(p, ctx) {
 }
 
 function brief(bill) {
+    const pending = bill.batches.filter((entry) => entry.status === 'pending');
     return {
         _id: bill._id, table: bill.table, tableCode: bill.tableCode, persons: bill.persons, status: bill.status,
         openedAt: bill.openedAt, updatedAt: bill.updatedAt, closedAt: bill.closedAt, total: bill.total,
         received: bill.received, reason: bill.reason || '', revision: bill.revision,
-        pendingCount: bill.batches.filter((entry) => entry.status === 'pending').length,
+        pendingCount: pending.length,
+        customerPendingCount: pending.filter((entry) => entry.kind === 'customer').length,
+        openingPendingCount: pending.filter((entry) => entry.kind === 'opening').length,
+        pendingCustomerBatchIds: pending.filter((entry) => entry.kind === 'customer').map((entry) => entry._id || ''),
+        pendingOpeningBatchIds: pending.filter((entry) => entry.kind === 'opening').map((entry) => entry._id || ''),
     };
 }
 

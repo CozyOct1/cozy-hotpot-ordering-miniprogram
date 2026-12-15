@@ -21,6 +21,12 @@
             <text class="merchant-heading-title">{{name || '商家工作台'}}</text>
             <view class="shift-role"><ui-icon name="user" tone="muted" /><text>{{role === 'owner' ? '店主' : '店员'}}</text></view>
         </view>
+        <view wx:if="{{liveAlert}}" class="merchant-panel live-alert" aria-role="alert">
+            <ui-icon name="warning" tone="accent" aria-hidden="{{true}}" />
+            <text class="live-alert-text">{{liveAlert}}</text>
+            <button wx:if="{{liveAlertBillId}}" size="mini" class="btn-ghost merchant-button compact" data-id="{{liveAlertBillId}}" bindtap="openBill">查看</button>
+            <button size="mini" class="btn-plain merchant-button compact" bindtap="dismissAlert">知道了</button>
+        </view>
         <view wx:if="{{loadedBills}}" class="shift-summary {{waitingCount ? 'has-pending' : ''}}">
             <button class="shift-stat shift-pending {{tableFilter === 'pending' ? 'is-selected' : ''}}"
                 aria-label="{{waitingCount}} 批待接单，筛选待接单桌台" aria-pressed="{{tableFilter === 'pending'}}" bindtap="togglePendingTables">

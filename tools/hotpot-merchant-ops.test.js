@@ -186,3 +186,168 @@ test('removing the only pot is blocked locally even with an older multi-portion 
     page.removePot({ currentTarget: { dataset: { line: 'only-pot' } } });
     assert.match(notices[0], /至少一份锅底/);
 });
+
+test('merchant alerts baseline existing batches and detect new customer or opening pending batches', (t) => {
+    const alerts = require('../miniprogram/utils/merchant-alerts');
+    const previousWx = global.wx;
+    const toasts = [];
+    let vibrations = 0;
+    global.wx = {
+        showToast(options) { toasts.push(options.title); },
+        vibrateLong() { vibrations += 1; },
+    };
+    t.after(() => { global.wx = previousWx; });
+    const tracker = alerts.createTracker();
+    const bill = (extra) => ({
+        _id: 'bill_1', tableCode: '1001', tableLabel: '1001 桌',
+        pendingCustomerBatchIds: [], pendingOpeningBatchIds: [], ...extra,
+    });
+    assert.deepEqual(alerts.trackBills(tracker, [bill({ pendingOpeningBatchIds: ['o1'] })]), []);
+    const added = alerts.trackBills(tracker, [bill({ pendingOpeningBatchIds: ['o1'], pendingCustomerBatchIds: ['c1'] })]);
+    assert.equal(added.length, 1);
+    assert.equal(added[0].customerAdded, 1);
+    assert.equal(added[0].openingAdded, 0);
+    assert.equal(alerts.describeAlerts(added), '1001 桌 有新点餐或加菜');
+
+    assert.deepEqual(alerts.trackBills(tracker, [bill({})]), []);
+    const both = alerts.trackBills(tracker, [bill({ pendingCustomerBatchIds: ['c1'], pendingOpeningBatchIds: ['o1'] })]);
+    assert.equal(both[0].customerAdded, 1);
+    assert.equal(both[0].openingAdded, 1);
+    assert.equal(alerts.describeAlerts(both), '1001 桌 已开桌并点了菜');
+
+    const openingOnly = alerts.trackBills(tracker, [
+        bill({ pendingCustomerBatchIds: ['c1'], pendingOpeningBatchIds: ['o1'] }),
+        { _id: 'bill_2', tableCode: '1002', tableLabel: '1002 桌', pendingCustomerBatchIds: [], pendingOpeningBatchIds: ['o2'] },
+    ]);
+    assert.equal(alerts.describeAlerts(openingOnly), '1002 桌 已开桌，等待接单');
+    const multiple = alerts.trackBills(tracker, [
+        bill({ pendingCustomerBatchIds: ['c1', 'c2'], pendingOpeningBatchIds: ['o1'] }),
+        { _id: 'bill_2', tableCode: '1002', tableLabel: '1002 桌', pendingCustomerBatchIds: ['c3'], pendingOpeningBatchIds: ['o2'] },
+    ]);
+    assert.equal(alerts.describeAlerts(multiple), '2 张桌有新点餐或加菜（1001 桌、1002 桌）');
+
+    const fallback = alerts.createTracker();
+    assert.deepEqual(alerts.trackBills(fallback, [{ _id: 'old', tableCode: '1003', pendingCount: 0 }]), []);
+    const increased = alerts.trackBills(fallback, [{ _id: 'old', tableCode: '1003', pendingCount: 2 }]);
+    assert.equal(increased[0].countAdded, 2);
+    assert.equal(alerts.describeAlerts(increased), '1003 有新点餐或加菜');
+
+    alerts.announce('1001 桌 有新点餐或加菜');
+    assert.equal(toasts.at(-1), '1001 桌 有新点餐或加菜');
+    assert.equal(vibrations, 1);
+});
+
+test('workbench alerts on new customer and opening batches while ignoring acceptance and test tables', async (t) => {
+    const previousWx = global.wx;
+    const toasts = [];
+    let vibrations = 0;
+    global.wx = {
+        showToast(options) { toasts.push(options.title); },
+        vibrateLong() { vibrations += 1; },
+    };
+    t.after(() => { global.wx = previousWx; });
+    const tables = [
+        { _id: 'table_1001', code: '1001', name: '1001 桌' },
+        { _id: 'table_1002', code: '1002', name: '1002 桌' },
+        { _id: 'table_TEST02', code: 'TEST02', name: '测试桌' },
+    ];
+    let bills = [{
+        _id: 'bill_1', tableCode: '1001', status: 'open', revision: 1,
+        pendingCount: 0, pendingCustomerBatchIds: [], pendingOpeningBatchIds: [],
+    }];
+    const page = openPage('admin', {
+        listTables: async () => ({ data: tables }),
+        service: async () => ({ data: { rows: bills, nextCursor: '' } }),
+    });
+    page.visible = true;
+    page.visit = 1;
+    page.data.role = 'staff';
+    await page.refreshBills(true);
+    assert.equal(page.data.liveAlert, '');
+
+    bills = [{
+        _id: 'bill_1', tableCode: '1001', status: 'open', revision: 2,
+        pendingCount: 1, pendingCustomerBatchIds: ['c1'], pendingOpeningBatchIds: [],
+    }];
+    await page.refreshBills(true);
+    assert.equal(page.data.liveAlert, '1001 桌 有新点餐或加菜');
+    assert.equal(page.data.liveAlertBillId, 'bill_1');
+    assert.equal(toasts.at(-1), '1001 桌 有新点餐或加菜');
+    assert.equal(vibrations, 1);
+
+    page.dismissAlert();
+    assert.equal(page.data.liveAlert, '');
+    bills = [{
+        _id: 'bill_1', tableCode: '1001', status: 'open', revision: 3,
+        pendingCount: 0, pendingCustomerBatchIds: [], pendingOpeningBatchIds: [],
+        _ignore: true,
+    }].map(({ _ignore, ...rest }) => rest);
+    await page.refreshBills(true);
+    assert.equal(page.data.liveAlert, '');
+
+    bills = [
+        ...bills,
+        { _id: 'bill_test', tableCode: 'TEST02', status: 'open', revision: 1, pendingCount: 1, pendingCustomerBatchIds: ['tc1'], pendingOpeningBatchIds: [] },
+    ];
+    await page.refreshBills(true);
+    assert.equal(page.data.liveAlert, '');
+
+    bills = [
+        ...bills,
+        { _id: 'bill_2', tableCode: '1002', status: 'open', revision: 1, pendingCount: 1, pendingCustomerBatchIds: [], pendingOpeningBatchIds: ['o2'] },
+    ];
+    await page.refreshBills(true);
+    assert.equal(page.data.liveAlert, '1002 桌 已开桌，等待接单');
+    assert.equal(page.data.liveAlertBillId, 'bill_2');
+    assert.equal(vibrations, 2);
+});
+
+test('bill detail alerts once for a new pending customer batch but ignores baseline and staff batches', (t) => {
+    const previousWx = global.wx;
+    const toasts = [];
+    let vibrations = 0;
+    global.wx = {
+        showToast(options) { toasts.push(options.title); },
+        vibrateLong() { vibrations += 1; },
+    };
+    t.after(() => { global.wx = previousWx; });
+    const page = openPage('admin-bill', {});
+    page.billId = 'bill_1';
+    const base = {
+        _id: 'bill_1', tableCode: '1001', table: { name: '1001 桌' }, status: 'open', revision: 1,
+        total: 1000, pots: [], fees: [], events: [], cart: [],
+        batches: [{ _id: 'b0', kind: 'customer', status: 'pending', items: [] }],
+    };
+    page.applyBill(base);
+    assert.equal(page.data.liveAlert, '');
+    assert.equal(toasts.length, 0);
+
+    page.applyBill({ ...base, revision: 2, batches: [...base.batches, { _id: 'b1', kind: 'staff', status: 'pending', items: [] }] });
+    assert.equal(page.data.liveAlert, '');
+    assert.equal(toasts.length, 0);
+
+    page.applyBill({
+        ...base, revision: 3,
+        batches: [
+            ...base.batches,
+            { _id: 'b1', kind: 'staff', status: 'pending', items: [] },
+            { _id: 'b2', kind: 'customer', status: 'pending', items: [] },
+        ],
+    });
+    assert.equal(page.data.liveAlert, '1001 桌 有新点餐或加菜');
+    assert.equal(toasts.at(-1), '1001 桌 有新点餐或加菜');
+    assert.equal(vibrations, 1);
+
+    page.dismissAlert();
+    assert.equal(page.data.liveAlert, '');
+    page.applyBill({
+        ...base, revision: 4,
+        batches: [
+            ...base.batches,
+            { _id: 'b1', kind: 'staff', status: 'accepted', items: [] },
+            { _id: 'b2', kind: 'customer', status: 'accepted', items: [] },
+        ],
+    });
+    assert.equal(page.data.liveAlert, '');
+    assert.equal(vibrations, 1);
+});

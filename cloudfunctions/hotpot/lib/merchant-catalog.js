@@ -358,11 +358,11 @@ function fileType(bytes) {
 
 function decodeImage(base64) {
     if (typeof base64 !== 'string' || base64.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) {
-        throw new BusinessError('图片过大，请压缩后上传');
+        throw new BusinessError('图片过大，请换一张图片后重试');
     }
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new BusinessError('图片内容无效');
     const content = Buffer.from(base64, 'base64');
-    if (content.length > MAX_IMAGE_BYTES) throw new BusinessError('图片过大，请压缩后上传');
+    if (content.length > MAX_IMAGE_BYTES) throw new BusinessError('图片过大，请换一张图片后重试');
     return { content, extension: fileType(content) };
 }
 
@@ -415,7 +415,7 @@ async function qrcode(p, ctx) {
     const response = await ctx.cloud.openapi.wxacode.getUnlimited({
         scene: 'table=' + table.code,
         page: 'pages/index/index',
-        width: 280,
+        width: 640,
         checkPath: false,
         envVersion: process.env.QR_ENV_VERSION || 'release',
     });

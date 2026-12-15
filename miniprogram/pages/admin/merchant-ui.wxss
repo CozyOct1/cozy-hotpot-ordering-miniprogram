@@ -65,6 +65,28 @@
     color: var(--success);
 }
 
+.live-alert {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    margin-bottom: 16rpx;
+    background: var(--warning-bg);
+    color: var(--warning);
+    font-size: 27rpx;
+    line-height: 1.45;
+}
+
+.live-alert-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.live-alert button {
+    flex-shrink: 0;
+    margin: 0;
+}
+
 .merchant-button {
     min-height: 44px;
     padding: 0 20rpx;

@@ -29,7 +29,7 @@ test('an explicit order link crosses the tab boundary once without replacing the
         global.wx = previousWx;
     });
     const bound = { tableCode: table.code, billId };
-    const history = { tableCode: 'T08', billId: 'bill_older' };
+    const history = { tableCode: 'T08', billId: 'bill_333333333333333333333333' };
     let navigation;
     global.wx = {
         getStorageSync: () => bound,
@@ -77,12 +77,14 @@ function customerSession(t, context, respond, binding) {
     const scheduled = new Map();
     const views = [];
     const errors = [];
+    const errorMeta = [];
     let nextTimerId = 0;
     global.getApp = () => ({ ready: async () => undefined });
     const storage = new Map(binding ? [['hotpot_active_bill', binding]] : []);
     global.wx = {
         getStorageSync: key => storage.get(key),
         setStorageSync: (key, value) => storage.set(key, value),
+        removeStorageSync: (key) => storage.delete(key),
     };
     t.mock.method(global, 'setTimeout', (run, delay) => {
         const id = ++nextTimerId;
@@ -94,16 +96,22 @@ function customerSession(t, context, respond, binding) {
     const customer = require('../miniprogram/utils/customer-bill');
     const page = {
         onBillView: (data, meta) => views.push({ data, ...meta }),
-        onBillError: (message) => errors.push(message),
+        onBillError: (message, error, meta) => {
+            errors.push(message);
+            errorMeta.push(meta || {});
+        },
     };
-    const connection = customer.connect(page, context);
+    const normalized = context.tableCode && !context.billId && !context.scan
+        ? customer.routeContext({ table: context.tableCode }, true)
+        : context;
+    const connection = customer.connect(page, normalized);
     async function tick(delay) {
         const [id, timer] = scheduled.entries().next().value;
         assert.equal(timer.delay, delay);
         scheduled.delete(id);
         await timer.run();
     }
-    return { customer, page, connection, views, errors, scheduled, tick };
+    return { customer, page, connection, views, errors, errorMeta, scheduled, tick };
 }
 
 test('switching tables requires a validated scan and rejects late responses from older scans', async (t) => {
@@ -131,7 +139,18 @@ test('switching tables requires a validated scan and rejects late responses from
     await scan(valid.code);
     slow.resolve(success({ table: { code: 'T07' }, bill: null }));
     await first;
-    assert.deepEqual(customer.routeContext({}, false), { tableCode: valid.code, billId: '' });
+    assert.deepEqual(customer.routeContext({}, false), { tableCode: '', billId: '' });
+});
+
+test('a fresh scan carries its scan intent and a valid bare scan request does not store a table', async (t) => {
+    const payloads = [];
+    const { connection, tick } = customerSession(t, { tableCode: table.code }, (action, payload) => {
+        payloads.push(payload);
+        return success({ table: { code: table.code, enabled: true }, bill: null, openToken: 2 });
+    });
+    connection.start();
+    await tick(0);
+    assert.deepEqual(payloads, [{ tableCode: table.code, intent: 'scan' }]);
 });
 
 test('queued cart edits finish in order when the page is left, including edits from the returning menu', async (t) => {

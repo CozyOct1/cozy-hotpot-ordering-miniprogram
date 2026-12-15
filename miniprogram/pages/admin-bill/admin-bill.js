@@ -4,6 +4,7 @@ const fmt = require('../../utils/format');
 const recovery = require('../../utils/settlement-recovery');
 const customRecovery = require('../../utils/custom-item-recovery');
 const { decorate, toFen, requestId } = require('../../utils/merchant-bills');
+const alerts = require('../../utils/merchant-alerts');
 
 const PURCHASE_EDITORS = ['add', 'potAdd', 'potReplace'];
 
@@ -39,6 +40,7 @@ Page({
         dishes: [],
         pickerLoading: false,
         pickerError: '',
+        liveAlert: '',
     },
 
     onLoad(options) {
@@ -82,7 +84,7 @@ Page({
         this.timer = null;
         this.identity = null;
         this.showCustomPending(null);
-        this.setData({ bill: null, editor: '', error: '', settlementPending: false, pendingReceivedText: '' });
+        this.setData({ bill: null, editor: '', error: '', settlementPending: false, pendingReceivedText: '', liveAlert: '' });
         await app.ready();
         if (!this.visible || this.visit !== visit) return;
         const result = await store.service('merchant.status');
@@ -159,6 +161,27 @@ Page({
 
     toggleEvents() { this.setData({ showEvents: !this.data.showEvents }); },
 
+    trackNewCustomerBatch(incoming) {
+        if (this.legacy || !incoming || incoming.status !== 'open' || !Array.isArray(incoming.batches)) return;
+        const batches = incoming.batches.filter((batch) => batch && batch._id);
+        if (this._alertBillId !== incoming._id) {
+            this._alertBillId = incoming._id;
+            this._alertSeen = new Set(batches.map((batch) => batch._id));
+            return;
+        }
+        const seen = this._alertSeen || (this._alertSeen = new Set());
+        const fresh = batches.filter((batch) => !seen.has(batch._id));
+        batches.forEach((batch) => seen.add(batch._id));
+        if (!fresh.some((batch) => batch.kind === 'customer' && batch.status === 'pending')) return;
+        const table = incoming.table || {};
+        const label = incoming.tableName || table.name || table.displayCode || incoming.tableCode || '桌台';
+        const message = label + ' 有新点餐或加菜';
+        this.setData({ liveAlert: message });
+        alerts.announce(message);
+    },
+
+    dismissAlert() { this.setData({ liveAlert: '' }); },
+
     applyBill(incoming) {
         if (!incoming) return;
         const current = this.data.bill;
@@ -170,6 +193,7 @@ Page({
             if (this.data.error) this.setData({ error: '' });
             return;
         }
+        if (isOpen) this.trackNewCustomerBatch(incoming);
         const bill = decorate(incoming);
         if (isOpen) bill.batches.sort((first, second) => Number(second.status === 'pending') - Number(first.status === 'pending'));
         this.setData({

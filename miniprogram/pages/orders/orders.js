@@ -23,6 +23,7 @@ Page({
         showCurrentOrder: false,
         pendingSubmission: false,
         connectionError: '',
+        definitiveError: false,
         billId: '',
         open: false,
         pots: [],
@@ -71,7 +72,7 @@ Page({
         this._closed = false;
         this._refreshing = null;
         this.setData({
-            tableCode: context.tableCode, loading: !!context.tableCode, connectionError: '', refreshing: false, pendingSubmission: false,
+            tableCode: context.tableCode, loading: !!context.tableCode, connectionError: '', definitiveError: false, refreshing: false, pendingSubmission: false,
             billId: '', tableName: '', open: false, fees: [], pots: [], batches: [], openingBatch: null, submissionNotice: '',
         });
     },
@@ -126,14 +127,19 @@ Page({
         this.setData({
             billId, tableName, persons, status, statusText, open, totalText, receivedText, fees, pots,
             batches: foodBatches, openingBatch,
-            loading: false, connectionError: '',
+            loading: false, connectionError: '', definitiveError: false,
             showCurrentOrder: Boolean(this._legacyEntry && active.tableCode),
             pendingSubmission: hasPendingSubmission(tableCode, billId),
             submissionNotice: this._receipt ? receiptText(foodBatches.find((batch) => batch._id === this._receipt.batchId)) : '',
         });
     },
 
-    onBillError(message) { this.setData({ loading: false, connectionError: message }); },
+    onBillError(message, error, meta = {}) {
+        this.setData({
+            loading: false, connectionError: message,
+            definitiveError: Boolean(meta.definitive || meta.scanExpired),
+        });
+    },
     refreshOrders() {
         if (this._refreshing) return this._refreshing;
         if (!this._conn || !this._context.tableCode) return Promise.resolve();

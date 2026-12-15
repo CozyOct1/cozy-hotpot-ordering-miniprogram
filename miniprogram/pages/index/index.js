@@ -240,7 +240,19 @@ Page({
         this.render();
     },
 
-    onBillError(message) {
+    onBillError(message, error, meta = {}) {
+        if (meta.definitive || meta.scanExpired) {
+            this._billResult = null;
+            this._billError = '';
+            this._openToken = undefined;
+            this._pots = [];
+            this.setData({
+                tableCode: '', billId: '', viewState: 'scan', errorText: message,
+                syncError: '', cartPaused: false, openingNotice: '',
+            });
+            if (typeof wx.setNavigationBarTitle === 'function') wx.setNavigationBarTitle({ title: '点餐' });
+            return;
+        }
         this._billError = message;
         this.render();
     },

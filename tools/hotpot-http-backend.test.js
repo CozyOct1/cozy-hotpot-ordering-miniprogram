@@ -135,7 +135,7 @@ test('HTTP QR uses WeChat HTTPS credentials and retains business error handling'
         assert.equal(url.pathname, '/wxa/getwxacodeunlimit');
         assert.equal(url.searchParams.get('access_token'), 'mock-access-token');
         assert.deepEqual(JSON.parse(options.body), {
-            scene: 'table=TEST02', page: 'pages/index/index', width: 280, check_path: false, env_version: 'trial',
+            scene: 'table=TEST02', page: 'pages/index/index', width: 640, check_path: false, env_version: 'trial',
         });
         if (qrRequests > 2) return new Response(JSON.stringify({ errcode: 41030, errmsg: 'mock-access-token' }));
         return new Response(png);
@@ -185,6 +185,9 @@ test('HTTP accepts a full-size image and hides infrastructure errors', async (t)
     const body = Buffer.from(JSON.stringify({ action: 'merchant.uploadImage', payload: { base64: image.toString('base64') } }));
     const upload = () => call('merchant.uploadImage', {}, token, { body: body.toString('base64'), isBase64Encoded: true });
     assert.match((await upload()).result.data.fileID, /^cloud:\/\/test\/menu\//);
+    const raw = await call('merchant.uploadImage', {}, token, { body: body.toString('utf8'), isBase64Encoded: false });
+    assert.equal(raw.result.ok, true, raw.result.message);
+    assert.match(raw.result.data.fileID, /^cloud:\/\/test\/menu\//);
     uploadFails = true;
     const log = t.mock.method(console, 'error', () => {});
     const failure = await upload();

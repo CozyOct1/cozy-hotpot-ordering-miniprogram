@@ -39,6 +39,7 @@ Page({
         refreshingAvailability: false,
         open: false,
         connectionError: '',
+        definitiveError: false,
         actionError: '',
         review: '',
         reviewRequired: false,
@@ -154,7 +155,7 @@ Page({
         const patch = {
             billId, tableName, open, statusText, cartCount,
             cartRevision: Number.isSafeInteger(cartRevision) ? cartRevision : 0,
-            ...this.cartAmounts(lines), loading: false, connectionError: '',
+            ...this.cartAmounts(lines), loading: false, connectionError: '', definitiveError: false,
         };
         if (this._sendAttempt && !this.data.sending) patch.sendUncertain = true;
         if (sameBill && !result.batchId) {
@@ -173,7 +174,12 @@ Page({
         this.setData(patch);
     },
 
-    onBillError(message) { this.setData({ loading: false, connectionError: message }); },
+    onBillError(message, error, meta = {}) {
+        this.setData({
+            loading: false, connectionError: message,
+            definitiveError: Boolean(meta.definitive || meta.scanExpired),
+        });
+    },
 
     async retry() {
         if (this.data.retrying) return;

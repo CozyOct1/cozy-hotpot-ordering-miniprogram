@@ -60,12 +60,15 @@
             <text class="merchant-section-title">{{qrTitle}} 桌码</text>
             <button class="merchant-close ui-icon-button" aria-label="关闭桌码" bindtap="closeQr"><ui-icon name="close" /></button>
         </view>
-        <view wx:if="{{qrImage}}" class="qr-image-wrap">
-            <image class="qr-image" src="{{qrImage}}" data-src="{{qrImage}}" mode="aspectFit" show-menu-by-longpress="{{true}}" binderror="qrImageFailed" aria-label="{{qrTitle}} 桌码" />
-            <text class="muted">长按图片可保存桌码。</text>
+        <view wx:if="{{qrCardPath || qrImage}}" class="qr-image-wrap">
+            <image class="{{qrCardPath ? 'qr-card-image' : 'qr-image'}}" src="{{qrCardPath || qrImage}}" data-src="{{qrCardPath || qrImage}}" mode="aspectFit" show-menu-by-longpress="{{true}}" binderror="qrImageFailed" aria-label="{{qrTitle}} 桌码卡片" />
+            <text class="muted">{{qrCardPath ? '带桌号的花样桌码卡片，可保存到相册打印张贴。' : '长按图片可保存桌码。'}}</text>
         </view>
+        <text wx:if="{{qrNote}}" class="muted qr-note" aria-role="status">{{qrNote}}</text>
         <text wx:if="{{qrError}}" class="merchant-notice" aria-role="alert">{{qrError}}</text>
-        <button class="btn-primary merchant-button ui-icon-label" disabled="{{qrLoading}}" loading="{{qrLoading}}" bindtap="generateQrcode"><ui-icon wx:if="{{!qrLoading}}" name="{{qrImage ? 'refresh' : 'qr'}}" tone="light" /><text>{{qrImage ? '重新生成' : '生成桌码'}}</text></button>
-        <button class="btn-ghost merchant-button ui-icon-label" bindtap="copyQrParam"><ui-icon name="link" tone="accent" /><text>复制桌码参数</text></button>
+        <button wx:if="{{qrCardPath || qrImage}}" class="btn-primary merchant-button ui-icon-label" disabled="{{qrLoading || savingQr}}" loading="{{savingQr}}" bindtap="saveQrCard"><ui-icon wx:if="{{!savingQr}}" name="download" tone="light" /><text>{{savingQr ? '正在保存…' : (qrCardPath ? '保存桌码卡片' : '保存桌码')}}</text></button>
+        <button class="{{qrCardPath || qrImage ? 'btn-ghost' : 'btn-primary'}} merchant-button ui-icon-label" disabled="{{qrLoading || savingQr}}" loading="{{qrLoading}}" bindtap="generateQrcode"><ui-icon wx:if="{{!qrLoading}}" name="{{qrImage ? 'refresh' : 'qr'}}" tone="{{qrCardPath || qrImage ? 'accent' : 'light'}}" /><text>{{qrLoading ? '正在生成…' : (qrImage ? '重新生成' : '生成桌码卡片')}}</text></button>
+        <button class="btn-ghost merchant-button ui-icon-label" disabled="{{savingQr}}" bindtap="copyQrParam"><ui-icon name="link" tone="accent" /><text>复制桌码参数</text></button>
     </view>
+    <canvas type="2d" id="qrCardCanvas" class="qr-card-canvas"></canvas>
 </view>

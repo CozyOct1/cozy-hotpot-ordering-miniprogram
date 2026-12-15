@@ -4,8 +4,8 @@ const store = require('../miniprogram/utils/store');
 const submission = require('../miniprogram/utils/submission-recovery');
 
 const shop = { code: 'T06', name: '六号桌' };
-const bound = { tableCode: shop.code, billId: 'bill_current' };
-const older = { tableCode: 'T04', billId: 'bill_prior' };
+const bound = { tableCode: shop.code, billId: 'bill_111111111111111111111111' };
+const older = { tableCode: 'T04', billId: 'bill_222222222222222222222222' };
 
 function capture(t, name, wx) {
     const utilities = require.resolve('../miniprogram/utils/customer-bill');
@@ -68,7 +68,7 @@ test('order entry retains its table snapshot on return and forwards the recommen
     assert.equal(page.data.recommendedDish, '鲜毛肚');
     page.onBillView({ table: shop, bill: { _id: bound.billId, persons: 4, status: 'open' } });
     page.startOrder();
-    assert.equal(urls[0], '/pages/index/index?table=T06&billId=bill_current&dish=dish_tripe');
+    assert.equal(urls[0], '/pages/index/index?table=T06&billId=' + bound.billId + '&dish=dish_tripe');
     page.onHide();
     page.onShow();
     assert.equal(page.data.recommendedDish, '');
@@ -156,7 +156,7 @@ test('orders can reopen the original submission recovery after that bill settles
     assert.equal(page.data.open, false);
     assert.equal(page.data.pendingSubmission, true);
     page.recoverSubmission();
-    assert.deepEqual(navigation, ['/pages/cart/cart?table=T04&billId=bill_prior']);
+    assert.deepEqual(navigation, ['/pages/cart/cart?table=T04&billId=' + older.billId]);
     assert.deepEqual(submission.get(older.billId), attempt);
     page.onHide();
     page.onShow();

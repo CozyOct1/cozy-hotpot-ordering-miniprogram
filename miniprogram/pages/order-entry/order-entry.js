@@ -8,6 +8,7 @@ Page({
         billId: '',
         persons: 0,
         errorText: '',
+        definitive: false,
         recommendedDish: '',
     },
 
@@ -32,6 +33,7 @@ Page({
             billId: context.billId,
             persons: 0,
             errorText: '',
+            definitive: false,
             recommendedDish,
         });
         if (!context.tableCode) return;
@@ -53,15 +55,23 @@ Page({
             billId: bill.billId,
             persons: bill.persons,
             errorText: '',
+            definitive: false,
         });
     },
 
-    onBillError(message) {
-        this.setData({ view: 'error', errorText: message });
+    onBillError(message, error, meta = {}) {
+        if (meta.definitive) {
+            this.setData({
+                view: 'error', errorText: message, definitive: true,
+                tableCode: '', tableName: '', billId: '', persons: 0,
+            });
+            return;
+        }
+        this.setData({ view: 'error', errorText: message, definitive: false });
     },
 
     retry() {
-        if (!this._conn) return;
+        if (!this._conn || this.data.definitive) return;
         this.setData({ view: 'loading', errorText: '' });
         this._conn.start();
     },

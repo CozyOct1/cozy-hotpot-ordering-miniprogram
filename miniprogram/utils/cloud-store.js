@@ -75,15 +75,45 @@ function networkError(err) {
     };
 }
 
+// CloudBase HTTP 网关对文本类型（如 application/json）请求体限制为 100 KiB。
+// 图片等大载荷改用非文本 Content-Type，使网关允许到 6 MiB（函数入口仍限制 1 MiB）。
+const TEXT_BODY_LIMIT = 96 * 1024;
+
+function utf8Length(text) {
+    let bytes = 0;
+    for (let index = 0; index < text.length; index += 1) {
+        const code = text.charCodeAt(index);
+        if (code < 0x80) bytes += 1;
+        else if (code < 0x800) bytes += 2;
+        else if (code >= 0xd800 && code <= 0xdbff) { bytes += 4; index += 1; }
+        else bytes += 3;
+    }
+    return bytes;
+}
+
+function gatewayFailure(result, statusCode) {
+    if (result && typeof result === 'object' && !Object.prototype.hasOwnProperty.call(result, 'ok')) {
+        if (result.code === 'EXCEED_MAX_PAYLOAD_SIZE' || Number(statusCode) === 413) {
+            return { ok: false, code: 'PAYLOAD_TOO_LARGE', message: '照片过大，请换一张照片后重试' };
+        }
+        if (typeof result.code === 'string' && typeof result.message === 'string') {
+            return { ok: false, code: result.code, message: result.message };
+        }
+    }
+    return null;
+}
+
 function requestHttp(data, token) {
     return new Promise((resolve, reject) => {
-        const header = { 'Content-Type': 'application/json' };
+        const body = JSON.stringify(data);
+        const large = utf8Length(body) > TEXT_BODY_LIMIT;
+        const header = { 'Content-Type': large ? 'application/octet-stream' : 'application/json' };
         if (token) header['X-Hotpot-Session'] = token;
         wx.request({
             url: config.HTTP_API_URL,
             method: 'POST',
             timeout: REQUEST_TIMEOUT_MS,
-            data,
+            data: large ? body : data,
             header,
             success(res) {
                 const result = res.data;
@@ -91,7 +121,9 @@ function requestHttp(data, token) {
                 if (result && (result.ok === false || (successStatus && result.ok === true))) {
                     resolve(result);
                 } else {
-                    reject({ errCode: res.statusCode, errMsg: 'HTTPS 接口返回了无法识别的响应' });
+                    const gateway = gatewayFailure(result, res.statusCode);
+                    if (gateway) resolve(gateway);
+                    else reject({ errCode: res.statusCode, errMsg: 'HTTPS 接口返回了无法识别的响应' });
                 }
             },
             fail: reject,

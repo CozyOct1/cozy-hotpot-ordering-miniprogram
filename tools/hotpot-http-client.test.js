@@ -114,3 +114,35 @@ test('an uncertain HTTPS write is not replayed and release shows the generic err
     assert.equal(logins(), 1);
     assert.equal(calls.filter((item) => item.data.action === 'bill.submit').length, 1);
 });
+
+test('large uploads switch to a raw octet-stream JSON body while small calls stay JSON objects', async (t) => {
+    const received = [];
+    const { api, calls } = runtime(t, (request) => {
+        if (request.data && request.data.action === 'auth.login') return loginResponse(request);
+        received.push(request);
+        const body = typeof request.data === 'string' ? JSON.parse(request.data) : request.data;
+        return ok({ action: body.action, size: (body.payload.base64 || '').length });
+    });
+    const upload = await api.service('merchant.uploadImage', { base64: 'x'.repeat(100 * 1024) });
+    const status = await api.service('merchant.status', {});
+    assert.equal(upload.error, null);
+    assert.deepEqual(upload.data, { action: 'merchant.uploadImage', size: 100 * 1024 });
+    assert.equal(status.error, null);
+    assert.equal(received.length, 2);
+    assert.equal(typeof received[0].data, 'string');
+    assert.equal(received[0].header['Content-Type'], 'application/octet-stream');
+    assert.equal(JSON.parse(received[0].data).action, 'merchant.uploadImage');
+    assert.equal(typeof received[1].data, 'object');
+    assert.equal(received[1].header['Content-Type'], 'application/json');
+    assert.equal(calls.filter((call) => typeof call.data === 'string').length, 1);
+});
+
+test('a gateway 413 payload rejection surfaces a specific size error instead of a network failure', async (t) => {
+    const { api } = runtime(t, (request) => {
+        if (request.data && request.data.action === 'auth.login') return loginResponse(request);
+        return { statusCode: 413, data: { code: 'EXCEED_MAX_PAYLOAD_SIZE', message: 'payload too large' } };
+    }, 'release');
+    const result = await api.service('merchant.uploadImage', { base64: 'x'.repeat(20 * 1024 * 1024) });
+    assert.equal(result.error.code, 'PAYLOAD_TOO_LARGE');
+    assert.equal(result.error.message, '照片过大，请换一张照片后重试');
+});

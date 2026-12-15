@@ -3,9 +3,18 @@ const fmt = require('./format');
 const state = require('./state');
 
 const PIN_KEY = 'hotpot_active_bill';
+const BILL_ID_PATTERN = /^bill_[0-9a-f]{24}$/;
 const POLL_MS = 3000;
 const BACKOFF_MS = 6500;
-const EMPTY_CONTEXT = { tableCode: '', billId: '' };
+const EMPTY_CONTEXT = Object.freeze({ tableCode: '', billId: '' });
+const DEFINITIVE_CODES = new Set([
+    'TABLE_ENDED', 'BILL_ENDED', 'TABLE_NOT_FOUND', 'TABLE_DISABLED',
+    'INVALID_TABLE', 'INVALID_BILL', 'SCAN_REQUIRED',
+]);
+const DEFINITIVE_MESSAGES = new Set([
+    '这一桌已结束，请重新扫描桌码', '桌号不存在，请核对桌贴', '这张桌台已停用',
+    '桌号无效，请重新扫描桌码', '桌账编号不正确', '请重新扫描桌码',
+]);
 const STATUS_TEXT = { open: '用餐中', settled: '已结算', void: '已作废' };
 const BATCH_STATUS = { pending: '待接单', accepted: '已接单', completed: '已完成', cancelled: '已取消' };
 const BATCH_NAMES = { opening: '开桌锅底', staff: '店员代点', customer: '顾客发菜' };
@@ -18,24 +27,61 @@ let pendingMenuDish;
 let scanSequence = 0;
 let requestSequence = 0;
 
+function removeStorage(key) {
+    try { wx.removeStorageSync(key); } catch (error) { /* ignore */ }
+}
+
+function isValidBinding(value) {
+    return Boolean(value && typeof value === 'object'
+        && fmt.isValidTableCode(value.tableCode)
+        && typeof value.billId === 'string' && BILL_ID_PATTERN.test(value.billId));
+}
+
 function readContext() {
-    if (savedContext) return savedContext;
-    try { savedContext = wx.getStorageSync(PIN_KEY) || EMPTY_CONTEXT; } catch (error) { savedContext = EMPTY_CONTEXT; }
+    if (savedContext !== undefined) return savedContext;
+    let stored;
+    try { stored = wx.getStorageSync(PIN_KEY); } catch (error) { stored = null; }
+    if (isValidBinding(stored)) {
+        savedContext = { tableCode: stored.tableCode, billId: stored.billId };
+    } else {
+        savedContext = EMPTY_CONTEXT;
+        if (stored) removeStorage(PIN_KEY);
+    }
     return savedContext;
 }
 
 function remember(tableCode, billId) {
+    if (!fmt.isValidTableCode(tableCode) || !BILL_ID_PATTERN.test(String(billId || ''))) return false;
     const current = readContext();
-    if (current.tableCode === tableCode && current.billId === billId) return;
+    if (current.tableCode === tableCode && current.billId === billId) return true;
     savedContext = { tableCode, billId };
     state.setTableCode(tableCode);
     try { wx.setStorageSync(PIN_KEY, savedContext); } catch (error) { /* 仍保留当前应用中的绑定。 */ }
+    return true;
+}
+
+function clearBinding(match) {
+    const current = readContext();
+    if (match && (current.tableCode !== match.tableCode || current.billId !== match.billId)) return false;
+    if (!current.tableCode && !current.billId) {
+        removeStorage(PIN_KEY);
+        return false;
+    }
+    savedContext = EMPTY_CONTEXT;
+    state.setTableCode('');
+    removeStorage(PIN_KEY);
+    return true;
+}
+
+function isDefinitiveError(error) {
+    if (!error) return false;
+    if (DEFINITIVE_CODES.has(error.code)) return true;
+    return error.code !== 'NETWORK' && DEFINITIVE_MESSAGES.has(error.message);
 }
 
 function routeContext(options, allowFreshScan) {
     const explicitTable = fmt.parseTableFromOptions(options);
     const explicitBill = typeof (options || {}).billId === 'string' ? options.billId : '';
-    const current = readContext();
     if (allowFreshScan && !explicitTable && fmt.hasTableOptions(options)) {
         return { ...EMPTY_CONTEXT, invalidScan: true };
     }
@@ -43,8 +89,9 @@ function routeContext(options, allowFreshScan) {
         return { tableCode: explicitTable, billId: '', scan: ++scanSequence };
     }
     if (explicitTable && explicitBill) return { tableCode: explicitTable, billId: explicitBill };
-    const tableCode = explicitTable || current.tableCode || state.get().tableCode;
-    return { tableCode, billId: current.tableCode === tableCode ? current.billId : '' };
+    if (explicitTable) return { ...EMPTY_CONTEXT };
+    const current = readContext();
+    return { tableCode: current.tableCode, billId: current.billId };
 }
 
 function requestId() {
@@ -184,6 +231,9 @@ function sameSnapshot(previous, current) {
 function connect(page, context) {
     const tableCode = context.tableCode || '';
     let scan = context.scan;
+    const scanOrigin = Boolean(context.scan);
+    let scanIntent = Boolean(context.scan);
+    let scanExpired = false;
     let billId = context.billId || '';
     let revision = -1;
     let foreground = false;
@@ -206,20 +256,29 @@ function connect(page, context) {
             if (scan !== scanSequence) return false;
             if (!data.table || data.table.code !== tableCode || data.table.enabled === false) {
                 failures += 1;
-                page.onBillError('这张桌台不可用，请核对桌贴');
+                page.onBillError('这张桌台不可用，请核对桌贴', null, { definitive: false });
                 return false;
             }
-            remember(tableCode, bill ? bill._id : '');
             scan = undefined;
+            if (bill) {
+                if (bill.status === 'open') remember(tableCode, bill._id);
+                else clearBinding({ tableCode, billId: bill._id });
+            } else {
+                // 主动扫码到空桌不持久化桌号；同时清掉上一张桌的旧绑定。
+                clearBinding();
+            }
         }
         if (bill) {
             billId = bill._id;
             revision = Number(bill.revision) || 0;
-            const active = readContext();
-            if (!active.tableCode || (active.tableCode === tableCode && (!active.billId || active.billId === billId))) {
-                remember(tableCode, billId);
-            }
-            if (bill.status !== 'open') {
+            if (bill.status === 'open') {
+                if (scanIntent) {
+                    remember(tableCode, billId);
+                    scanIntent = false;
+                }
+            } else {
+                // 已结算/作废的旧账只在本次连接内查看，下次普通启动回到扫码入口。
+                clearBinding({ tableCode, billId });
                 closed = true;
                 foreground = false;
                 cancelPoll();
@@ -239,16 +298,26 @@ function connect(page, context) {
 
     async function refresh() {
         if (destroyed || !foreground || !tableCode || pending) return;
+        if (!billId && (!scanIntent || scanExpired)) return;
         const epoch = readEpoch;
         if (inFlight && inFlight.epoch === epoch) return inFlight.promise;
         const read = { epoch };
         read.promise = (async () => {
-            const args = billId ? { tableCode, billId } : { tableCode };
+            const args = billId ? { tableCode, billId } : { tableCode, intent: 'scan' };
             const result = await call('bill.view', args);
             if (destroyed || !foreground || epoch !== readEpoch) return;
             if (result.error) {
                 failures += 1;
-                page.onBillError(failureText(result.error), result.error);
+                const scanContext = scanOrigin && !billId;
+                if (!scanContext && isDefinitiveError(result.error)) {
+                    clearBinding({ tableCode, billId });
+                    closed = true;
+                    foreground = false;
+                    cancelPoll();
+                    page.onBillError(failureText(result.error), result.error, { definitive: true });
+                    return;
+                }
+                page.onBillError(failureText(result.error), result.error, { definitive: false });
                 return;
             }
             publish(result.data);
@@ -281,6 +350,7 @@ function connect(page, context) {
         const oldBillId = billId;
         const args = { ...payload, tableCode, requestId: payload.requestId || requestId() };
         if (oldBillId) args.billId = oldBillId;
+        else if (scanIntent) args.intent = 'scan';
         const keepQueued = action === 'bill.cart' && Boolean(oldBillId);
         const queueKey = oldBillId && (action === 'bill.cart' || action === 'bill.send') ? oldBillId : '';
         // 无桌账编号的首次读取可能会加入同桌，完成后再确认开桌。
@@ -300,6 +370,9 @@ function connect(page, context) {
                 result = await call(action, args);
             }
             if (isNetworkError(result)) failures = Math.max(failures, 1);
+            if (result.error && !(scanOrigin && !billId) && isDefinitiveError(result.error)) {
+                clearBinding({ tableCode, billId: oldBillId || billId });
+            }
             if (!result.error) hasSnapshot = publish(result.data, action, payload);
             return result;
         });
@@ -317,12 +390,23 @@ function connect(page, context) {
         foreground = false;
         readEpoch += 1;
         cancelPoll();
+        if (scanOrigin && !billId) scanExpired = true;
     }
 
     return {
         write,
         refresh,
-        start() { if (!closed && !destroyed) { foreground = true; schedule(0); } },
+        start() {
+            if (closed || destroyed) return;
+            if (tableCode && !billId && (scanExpired || !scanIntent)) {
+                page.onBillError('请重新扫描桌码', { code: 'SCAN_REQUIRED', message: '请重新扫描桌码' }, {
+                    scanExpired: true, definitive: false,
+                });
+                return;
+            }
+            foreground = true;
+            schedule(0);
+        },
         stop,
         destroy() { destroyed = true; stop(); },
     };

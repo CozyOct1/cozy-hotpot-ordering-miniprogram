@@ -36,11 +36,11 @@
   </block>
 
   <block wx:elif="{{view === 'error'}}">
-    <button class="btn-primary entry-action" bindtap="retry">
+    <button wx:if="{{!definitive}}" class="btn-primary entry-action" bindtap="retry">
       <ui-icon name="refresh" tone="light" aria-hidden="{{true}}" /><text>重新连接</text>
     </button>
-    <button class="btn-plain entry-action entry-switch" bindtap="scanTable">
-      <ui-icon name="scan" tone="muted" aria-hidden="{{true}}" /><text>重新扫码</text>
+    <button class="{{definitive ? 'btn-primary' : 'btn-plain'}} entry-action {{definitive ? '' : 'entry-switch'}}" bindtap="scanTable">
+      <ui-icon name="scan" tone="{{definitive ? 'light' : 'muted'}}" aria-hidden="{{true}}" /><text>重新扫码</text>
     </button>
   </block>
 </view>

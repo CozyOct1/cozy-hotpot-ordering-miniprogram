@@ -20,3 +20,6 @@
 .switch-row .field-label { margin: 0; }
 .qr-image-wrap { display: grid; justify-items: center; gap: 10rpx; }
 .qr-image { width: 360rpx; height: 360rpx; max-width: 70vw; max-height: 42vh; border-radius: var(--radius-control, 16rpx); background: var(--bg); }
+.qr-card-image { width: 420rpx; height: 560rpx; max-width: 76vw; max-height: 44vh; border-radius: 22rpx; background: #fff6e9; box-shadow: 0 12rpx 32rpx rgba(88, 52, 32, 0.14); }
+.qr-note { display: block; text-align: center; font-size: 24rpx; line-height: 1.5; }
+.qr-card-canvas { position: fixed; left: -2000px; top: -2000px; width: 900px; height: 1200px; pointer-events: none; }

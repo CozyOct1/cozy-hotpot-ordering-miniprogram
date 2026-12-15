@@ -8,6 +8,16 @@ const PAGE_SIZE = 30;
 const MAX_BATCH_PHOTOS = 9;
 const MAX_IMAGE_BYTES = 640 * 1024;
 const MAX_IMAGE_BASE64 = Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
+// 优先压到 68 KiB 内，使 JSON 请求体低于网关 100 KiB 文本上限；压不到时仍可用二进制正文上传到 640 KiB。
+const COMPACT_IMAGE_BYTES = 68 * 1024;
+const COMPACT_IMAGE_BASE64 = Math.ceil(COMPACT_IMAGE_BYTES / 3) * 4;
+const COMPRESS_STEPS = [
+    { quality: 55, compressedWidth: 900 },
+    { quality: 42, compressedWidth: 760 },
+    { quality: 32, compressedWidth: 640 },
+    { quality: 24, compressedWidth: 520 },
+    { quality: 16, compressedWidth: 420 },
+];
 
 function splitTerms(value) {
     return (value || '').split(/[,，、\n]/).map((term) => term.trim()).filter(Boolean);
@@ -43,24 +53,56 @@ function readBase64(filePath) {
     }));
 }
 
-function compress(src) {
+function compress(src, step) {
     return new Promise((resolve, reject) => wx.compressImage({
-        src, quality: 55, compressedWidth: 900,
-        success: (response) => resolve(response.tempFilePath), fail: reject,
+        src, quality: step.quality, compressedWidth: step.compressedWidth,
+        success: (response) => resolve(response.tempFilePath || src), fail: reject,
     }));
 }
 
 async function imageContent(file) {
     let uploadPath = file.uploadPath || file.tempFilePath;
-    const compressBeforeRead = !file.uploadPath && file.size > MAX_IMAGE_BYTES;
-    if (compressBeforeRead) uploadPath = await compress(uploadPath);
-    let base64 = await readBase64(uploadPath);
-    if (base64.length > MAX_IMAGE_BASE64 && !file.uploadPath && !compressBeforeRead) {
-        uploadPath = await compress(uploadPath);
-        base64 = await readBase64(uploadPath);
+    if (file.uploadPath) {
+        const base64 = await readBase64(uploadPath);
+        if (base64.length <= MAX_IMAGE_BASE64) return { base64, uploadPath };
     }
-    if (base64.length > MAX_IMAGE_BASE64) throw new Error('照片过大，请换一张较小的照片');
-    return { base64, uploadPath };
+    const knownSize = Number(file.size) || 0;
+    let best = null;
+    let compressionError = null;
+    if (!file.uploadPath && knownSize > 0 && knownSize <= COMPACT_IMAGE_BYTES) {
+        const base64 = await readBase64(uploadPath);
+        if (base64.length <= COMPACT_IMAGE_BASE64) return { base64, uploadPath };
+        if (base64.length <= MAX_IMAGE_BASE64) best = { base64, uploadPath };
+    }
+    let sourcePath = uploadPath;
+    for (const step of COMPRESS_STEPS) {
+        let compressedPath;
+        try {
+            compressedPath = await compress(sourcePath, step);
+        } catch (error) {
+            compressionError = error;
+            break;
+        }
+        let base64;
+        try {
+            base64 = await readBase64(compressedPath);
+        } catch (error) {
+            compressionError = error;
+            break;
+        }
+        sourcePath = compressedPath;
+        if (base64.length <= MAX_IMAGE_BASE64) best = { base64, uploadPath: compressedPath };
+        if (base64.length <= COMPACT_IMAGE_BASE64) return { base64, uploadPath: compressedPath };
+    }
+    if (best) return best;
+    if (!file.uploadPath && (knownSize === 0 || knownSize <= MAX_IMAGE_BYTES)) {
+        try {
+            const base64 = await readBase64(uploadPath);
+            if (base64.length <= MAX_IMAGE_BASE64) return { base64, uploadPath };
+        } catch (error) { /* 保留压缩错误以便提示 */ }
+    }
+    if (compressionError) throw new Error('照片处理失败，请重新选择照片后重试');
+    throw new Error('照片仍无法处理，请换一张照片后重试');
 }
 
 Page({

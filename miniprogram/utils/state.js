@@ -17,7 +17,7 @@ const config = require('./config');
 const fmt = require('./format');
 const store = require('./store');
 
-const KEY_TABLE = 'hp_table_code';
+const LEGACY_KEY_TABLE = 'hp_table_code';
 const KEY_CART = 'hp_cart';
 const KEY_PERSONS = 'hp_persons';
 
@@ -44,7 +44,8 @@ const cachedCart = readStorage(KEY_CART, []);
 let data = {
     shopName: config.SHOP_NAME,
     mode: 'local',
-    tableCode: readStorage(KEY_TABLE, ''),
+    // 桌号绑定只由 customer-bill 基于服务端验证结果维护；启动时不恢复旧桌号缓存。
+    tableCode: '',
     // 人数以桌号会话为准，启动时不从本机恢复；这里固定为 0。
     persons: 0,
     cart: Array.isArray(cachedCart) ? cachedCart.slice() : [],
@@ -54,7 +55,8 @@ let data = {
     sessionOrdered: false,
 };
 
-// 清理历史遗留的人数缓存：人数由首扫顾客在云函数里锁定，本机缓存不再使用。
+// 清理历史遗留缓存：v1 桌号/人数不再参与恢复。
+removeStorage(LEGACY_KEY_TABLE);
 removeStorage(KEY_PERSONS);
 
 function get() {
@@ -160,7 +162,6 @@ function setTableCode(code) {
     const next = code || '';
     if (next === data.tableCode) return;
     data.tableCode = next;
-    writeStorage(KEY_TABLE, next);
     notify();
 }
 
@@ -169,7 +170,6 @@ function setPersons(value) {
     // 保持既有约定：非法值回落到 1；首页「未开桌」用 setData 单独显示 0。
     const next = n >= 1 && n <= 20 ? n : 1;
     data.persons = next;
-    writeStorage(KEY_PERSONS, next);
     notify();
     return next;
 }

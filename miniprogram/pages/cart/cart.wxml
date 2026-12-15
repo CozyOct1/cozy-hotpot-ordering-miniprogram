@@ -18,7 +18,8 @@
             <view class="confirm-state-icon"><ui-icon name="warning" tone="accent" /></view>
             <text class="title">同步失败</text>
             <text class="muted">{{connectionError}}</text>
-            <button size="mini" class="confirm-button secondary" bindtap="retry" loading="{{retrying}}" disabled="{{retrying || showAmounts}}">重试同步</button>
+            <button wx:if="{{definitiveError}}" size="mini" class="confirm-button secondary ui-icon-label" bindtap="scanAgain"><ui-icon name="scan" tone="accent" />重新扫码</button>
+            <button wx:else size="mini" class="confirm-button secondary" bindtap="retry" loading="{{retrying}}" disabled="{{retrying || showAmounts}}">重试同步</button>
         </view>
         <view wx:elif="{{!billId}}" class="confirm-state">
             <view class="confirm-state-icon"><ui-icon name="scan" tone="accent" /></view>
@@ -35,8 +36,9 @@
                 <text class="muted">{{hasUnavailable ? '已选 ' + cartCount + ' 份 · 可提交 ' + availableQuantity + ' 份' : '待提交 ' + cartCount + ' 份'}}</text>
             </view>
             <view wx:if="{{connectionError}}" class="confirm-notice" aria-role="status">
-                <view class="confirm-notice-copy"><ui-icon name="warning" tone="accent" /><text class="confirm-notice-title">同步暂停</text></view>
-                <button size="mini" class="confirm-notice-action" bindtap="retry" disabled="{{retrying || showAmounts}}">{{retrying ? '同步中' : '重试同步'}}</button>
+                <view class="confirm-notice-copy"><ui-icon name="warning" tone="accent" /><text class="confirm-notice-title">{{definitiveError ? '桌账已结束，请重新扫码' : '同步暂停'}}</text></view>
+                <button wx:if="{{definitiveError}}" size="mini" class="confirm-notice-action" bindtap="scanAgain" disabled="{{showAmounts}}">重新扫码</button>
+                <button wx:else size="mini" class="confirm-notice-action" bindtap="retry" disabled="{{retrying || showAmounts}}">{{retrying ? '同步中' : '重试同步'}}</button>
             </view>
             <view wx:elif="{{hasUnavailable}}" class="confirm-notice" aria-role="status">
                 <view class="confirm-notice-copy"><ui-icon name="warning" tone="accent" /><text>有菜品不可点</text></view>
