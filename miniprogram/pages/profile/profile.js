@@ -1,9 +1,23 @@
 const customer = require('../../utils/customer-bill');
 const store = require('../../utils/store');
 
+const ENV_TEXT = { develop: '开发版', trial: '体验版', release: '正式版' };
+
+function readVersion() {
+    try {
+        const info = wx.getAccountInfoSync();
+        const mini = info && info.miniProgram;
+        if (!mini || !mini.version) return '';
+        return 'v' + mini.version + (ENV_TEXT[mini.envVersion] ? ' · ' + ENV_TEXT[mini.envVersion] : '');
+    } catch (error) {
+        return '';
+    }
+}
+
 Page({
     data: {
         shopName: '小牛火锅点餐',
+        versionText: '',
         hasTable: false,
         canManage: false,
         roleCheckFailed: false,
@@ -15,6 +29,7 @@ Page({
         const { tableCode } = customer.routeContext({}, false);
         this.setData({
             shopName: app.globalData.shopName || this.data.shopName,
+            versionText: readVersion(),
             hasTable: !!tableCode,
             roleCheckFailed: false,
         });

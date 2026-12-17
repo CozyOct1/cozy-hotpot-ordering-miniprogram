@@ -89,6 +89,9 @@ async function exerciseMerchantPages(testContext, useHttps) {
         showModal({ success }) { success({ confirm: true }); },
         navigateTo(info) { navigation.push(info.url); },
         showToast() {},
+        getAccountInfoSync() {
+            return { miniProgram: { version: '2.1.1', envVersion: 'release' } };
+        },
     };
     global.getApp = () => ({ globalData: { shopName: config.SHOP_NAME }, ready: () => Promise.resolve() });
 
@@ -117,6 +120,7 @@ async function exerciseMerchantPages(testContext, useHttps) {
         const ownerProfile = capturePage('../miniprogram/pages/profile/profile');
         await ownerProfile.onShow();
         assert.equal(ownerProfile.data.canManage, true);
+        assert.equal(ownerProfile.data.versionText, 'v2.1.1 · 正式版');
         interruptAfter = 'merchant.status';
         await ownerProfile.onShow();
         assert.equal(ownerProfile.data.canManage, false);

@@ -1,7 +1,10 @@
 <view class="page profile-page">
     <view class="profile-hero">
         <image class="profile-logo" src="/images/brand-logo.png" mode="aspectFit" aria-hidden="true" />
-        <text class="profile-title">{{shopName}}</text>
+        <view class="profile-hero-text">
+            <text class="profile-title">{{shopName}}</text>
+            <text wx:if="{{versionText}}" class="profile-version">{{versionText}}</text>
+        </view>
     </view>
 
     <view class="card profile-links">
