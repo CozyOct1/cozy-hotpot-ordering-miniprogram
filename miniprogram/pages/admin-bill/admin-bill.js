@@ -5,6 +5,7 @@ const recovery = require('../../utils/settlement-recovery');
 const customRecovery = require('../../utils/custom-item-recovery');
 const { decorate, toFen, requestId } = require('../../utils/merchant-bills');
 const alerts = require('../../utils/merchant-alerts');
+const { requestNotifySubscription } = require('../../utils/merchant-subscribe');
 
 const PURCHASE_EDITORS = ['add', 'potAdd', 'potReplace'];
 
@@ -51,6 +52,7 @@ Page({
     onShow() {
         this.visible = true;
         this.visit = (this.visit || 0) + 1;
+        requestNotifySubscription(store).catch(() => {});
         return this.loadBill();
     },
 

@@ -4,6 +4,7 @@ const core = require('./core');
 const store = require('./db');
 const data = require('./merchant-db');
 const catalog = require('./merchant-catalog');
+const notify = require('./merchant-notify');
 
 const TEAM_COLLECTION = 'merchant_access';
 const TEAM_ID = 'team';
@@ -241,6 +242,7 @@ const routes = {
     'merchant.setMemberRole': setMemberRole,
     'merchant.settings': settings,
     'merchant.saveSettings': saveSettings,
+    'merchant.subscribe': notify.saveSubscription,
 };
 
 module.exports = { requireRole, getFees, routes };

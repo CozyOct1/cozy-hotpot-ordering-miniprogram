@@ -87,4 +87,15 @@ async function qrcode(appId, secret, options) {
     throw new BusinessError('小程序码生成失败，请检查小程序发布状态', 'WECHAT_QR_FAILED');
 }
 
-module.exports = { login, qrcode };
+async function subscribeSend(accessToken, message) {
+    const response = await wechatRequest('/cgi-bin/message/subscribe/send?' + new URLSearchParams({ access_token: accessToken }), postOptions(message));
+    const result = await response.json().catch(() => ({}));
+    const errorCode = Number(result.errcode ?? 0);
+    if (errorCode === 0) return result;
+    const error = new Error('subscribe send failed');
+    error.errCode = errorCode;
+    error.errMsg = result.errmsg || '';
+    throw error;
+}
+
+module.exports = { login, qrcode, stableToken, subscribeSend };

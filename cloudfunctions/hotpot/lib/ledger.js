@@ -3,6 +3,7 @@ const core = require('./core');
 const store = require('./db');
 const model = require('./ledger-model');
 const merchant = require('./merchant');
+const notify = require('./merchant-notify');
 const { transaction: cloudTransaction } = require('./merchant-db');
 
 const SLOTS = 'dining_slots';
@@ -342,6 +343,8 @@ async function sendCart({ p, bill, actor, now, tx }) {
     bill.cart = [];
     bill.cartRevision += 1;
     model.event(bill, 'send', actor, actor + '发送了一批菜品', { batchId: entry._id }, now);
+    // 订阅消息推送在事务外尽力而为，不阻塞点餐回执。
+    notify.notifyNewOrder(bill, entry, now).catch(() => {});
     return { changed: true, batchId: entry._id };
 }
 

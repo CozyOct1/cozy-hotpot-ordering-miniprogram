@@ -3,6 +3,7 @@ const store = require('../../utils/store');
 const { decorate } = require('../../utils/merchant-bills');
 const settlementRecovery = require('../../utils/settlement-recovery');
 const alerts = require('../../utils/merchant-alerts');
+const { requestNotifySubscription } = require('../../utils/merchant-subscribe');
 
 const OWNER_LINKS = {
     dishes: '/pages/admin-dishes/admin-dishes',
@@ -47,6 +48,7 @@ Page({
         refreshingBills: false,
         liveAlert: '',
         liveAlertBillId: '',
+        notifyEnabled: false,
     },
 
     onLoad(options = {}) {
@@ -113,7 +115,18 @@ Page({
             if (this.visible && this.visit === visit && this.data.role && !this.timer) {
                 this.timer = setInterval(() => this.refreshBills(), BILL_REFRESH_MS);
             }
+            this.requestSubscription(identity);
         }
+    },
+
+    // 每次进入工作台请求一次订阅授权（微信规定一次授权只能推送一条）。
+    async requestSubscription(identity) {
+        const visit = this.visit;
+        try {
+            const result = await requestNotifySubscription(store);
+            if (this.visit !== visit || !result.accepted) return;
+            this.setData({ notifyEnabled: true });
+        } catch (error) { /* 订阅失败不影响工作台 */ }
     },
 
     async refreshBills(force = false) {
